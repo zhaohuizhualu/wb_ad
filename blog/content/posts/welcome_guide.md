@@ -1,6 +1,6 @@
 ---
 title: 欢迎来到我的博客
-date: 2026-10-28
+date: 2026-10-01
 excerpt: 这是一篇示例文章，展示博客支持的 Markdown 功能。
 tags:
   - 示例
@@ -67,4 +67,4 @@ ln -sf /root/blog/content/images/* /root/blog/frontend/public/images/
 
 ---
 
-以上就是这个博客支持的所有 Markdown 功能。把你的 `.md` 文件放到 `/root/blog/content/posts/` 目录，刷新页面即可看到新文章。
+以上就是这个博客支持的所有 Markdown 功能。把你的 `.md` 文件放到 `blog/content/posts/` 目录，刷新页面即可看到新文章。

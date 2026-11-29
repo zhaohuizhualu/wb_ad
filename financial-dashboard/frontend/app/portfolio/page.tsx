@@ -24,6 +24,8 @@ import {
   ClosedStock,
   ClosedOption,
 } from '@/lib/api'
+import YtdComparePanel from '@/components/YtdComparePanel'
+import DecisionLogPanel from '@/components/DecisionLogPanel'
 
 const MARKET_OPTIONS = ['A股', '港股', '美股']
 
@@ -974,6 +976,12 @@ export default function PortfolioPage() {
             <span className="ml-3 text-blue-500">更新于 {summary.exchange_rates.updated_at}</span>
           </div>
         )}
+
+        {/* ===== 年度收益率对比 & 透视盈余 ===== */}
+        <YtdComparePanel />
+
+        {/* ===== 决策日志 ===== */}
+        <DecisionLogPanel portfolioItems={items} />
 
         {/* 添加表单 — 始终在导航和总览之后渲染，不依赖 items 是否为空 */}
         {showAddForm && (

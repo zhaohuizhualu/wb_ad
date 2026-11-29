@@ -182,6 +182,95 @@ export interface AddCompanyResult {
   message: string
 }
 
+// ---------- Valuation & Quality Types ----------
+
+export interface ValuationRealtime {
+  price: number | null
+  name?: string
+  market_cap: number | null
+  pe_ttm: number | null
+  pe_dynamic: number | null
+  pb: number | null
+  dividend_yield: number | null
+}
+
+export interface QualityMetric {
+  year: number
+  roe: number | null
+  roic: number | null
+  debt_asset_ratio: number | null
+  net_cash_ratio: number | null
+  cash: number | null
+  interest_debt: number | null
+  operating_cash: number | null
+  eps: number | null
+  bps: number | null
+}
+
+export interface ValuationResponse {
+  code: string
+  currency: string
+  realtime: ValuationRealtime
+  quality: QualityMetric[]
+}
+
+export interface YtdDetail {
+  code: string
+  name: string
+  base_price: number | null
+  base_date: string | null
+  current_price: number | null
+  ytd: number | null
+  market_value_cny: number | null
+}
+
+export interface YtdCompareResponse {
+  year: number
+  portfolio_ytd: number | null
+  indexes: Record<string, number | null>
+  details: YtdDetail[]
+  generated_at: string
+}
+
+export interface LookThroughItem {
+  code: string
+  name: string
+  market?: string
+  shares?: number
+  ownership_pct: number | null
+  latest_year?: number
+  net_profit?: number | null
+  my_profit: number | null
+  net_profit_yoy?: number | null
+  price?: number | null
+  price_ytd: number | null
+  currency?: string
+  pe_ttm?: number | null
+  years_of_data?: number
+  error?: string
+}
+
+export interface LookThroughResponse {
+  items: LookThroughItem[]
+  generated_at: string
+}
+
+// ---------- Decision Log Types ----------
+
+export interface DecisionLog {
+  id: number
+  code: string
+  name: string
+  action: string
+  log_date: string
+  thesis: string | null
+  valuation: string | null
+  sell_condition: string | null
+  review: string | null
+  created_at?: string
+  updated_at?: string
+}
+
 // ---------- Closed Positions Types ----------
 
 export interface ClosedStock {
@@ -282,6 +371,45 @@ export const refreshPortfolioPrices = async (): Promise<{ success: boolean; upda
 
 export const getPortfolioSummary = async (): Promise<PortfolioSummary> =>
   request('/portfolio/summary')
+
+// ---------- Valuation / Look-through / Decision Logs API ----------
+
+export const getValuation = async (code: string): Promise<ValuationResponse> =>
+  request(`/valuation?code=${encodeURIComponent(code)}`)
+
+export const getYtdCompare = async (): Promise<YtdCompareResponse> =>
+  request('/portfolio/ytd-compare')
+
+export const getLookThrough = async (): Promise<LookThroughResponse> =>
+  request('/portfolio/look-through')
+
+export const getDecisionLogs = async (code?: string): Promise<DecisionLog[]> =>
+  request(`/decision-logs${code ? `?code=${encodeURIComponent(code)}` : ''}`)
+
+export const addDecisionLog = async (item: {
+  code: string
+  name: string
+  action?: string
+  log_date: string
+  thesis?: string
+  valuation?: string
+  sell_condition?: string
+  review?: string
+}): Promise<{ success: boolean; id: number }> =>
+  postRequest('/decision-logs', item)
+
+export const updateDecisionLog = async (id: number, item: {
+  action?: string
+  log_date?: string
+  thesis?: string
+  valuation?: string
+  sell_condition?: string
+  review?: string
+}): Promise<{ success: boolean; id: number }> =>
+  putRequest(`/decision-logs/${id}`, item)
+
+export const deleteDecisionLog = async (id: number): Promise<{ success: boolean; id: number }> =>
+  deleteRequest(`/decision-logs/${id}`)
 
 // ---------- Closed Positions API ----------
 

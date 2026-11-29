@@ -16,6 +16,7 @@ import {
 import CompanyLogo from '@/components/CompanyLogo'
 import CollapsibleSection from '@/components/CollapsibleSection'
 import ZoomableChart from '@/components/ZoomableChart'
+import ValuationPanel from '@/components/ValuationPanel'
 import {
   getCompanies,
   getMetrics,
@@ -422,6 +423,9 @@ export default function CompanyDetail({
             暂无年度财务数据
           </div>
         )}
+
+        {/* 估值与质量指标（市值/PE/PB/股息率/毛估估/ROE/ROIC/资产负债率/净现比/家底） */}
+        <ValuationPanel code={code} netProfit={latest ? latest.net_profit : null} />
 
         {/* 年度趋势图：营收 */}
         <div className="mb-8 rounded-lg bg-white p-6 shadow">

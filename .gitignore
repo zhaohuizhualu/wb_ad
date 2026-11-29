@@ -13,8 +13,18 @@
 **/*.pyc
 **/*.pyo
 
-# Runtime data (symlinked to /root/wb_env/)
+# Runtime data (运行时数据：数据库/备份，不入库)
 **/data/db.sqlite3
+**/*.sqlite3.bak
+**/db.sqlite3.*.bak
+
+# Python venv (服务器/本地环境)
+**/venv/
+.venv/
+
+# Logs
+*.log
+log_*
 
 # TypeScript
 **/*.tsbuildinfo

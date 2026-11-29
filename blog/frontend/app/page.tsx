@@ -20,7 +20,7 @@ export default function BlogHome() {
           <div className="py-20 text-center text-gray-400">
             <p className="text-lg">还没有文章</p>
             <p className="mt-2 text-sm">
-              将 Markdown 文件放到 <code className="rounded bg-gray-100 px-2 py-0.5">/root/blog/content/posts/</code> 目录即可
+              将 Markdown 文件放到 <code className="rounded bg-gray-100 px-2 py-0.5">blog/content/posts/</code> 目录即可
             </p>
           </div>
         ) : (

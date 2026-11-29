@@ -44,7 +44,8 @@ export function getAllPosts(): PostMeta[] {
       }
     })
 
-    return posts.sort((a, b) => (a.date < b.date ? 1 : -1))
+    // 按时间排序：从旧到新（最旧的在前）
+    return posts.sort((a, b) => (a.date < b.date ? -1 : 1))
   } catch {
     return []
   }

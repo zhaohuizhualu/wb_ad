@@ -43,7 +43,7 @@ export default function ScreenerPage() {
     setSearched(true)
 
     try {
-      const params: Record<string, string | number> = {
+      const params: Parameters<typeof screenStocks>[0] = {
         market,
         start_year: startYear,
         gross_margin_min: grossMargin,
