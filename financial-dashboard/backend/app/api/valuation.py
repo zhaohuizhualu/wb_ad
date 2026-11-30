@@ -47,12 +47,98 @@ DIVIDEND_CACHE_TTL = 86400  # 24h
 # 实时估值（市值 / PE / PB / 股息率）
 # ======================================================================
 
+def _tencent_symbol(code: str) -> str:
+    """东财代码 -> 腾讯行情代码：sh600519 / sz300750 / hk09992 / usAAPL"""
+    c = code.upper()
+    if c.endswith('.SH'):
+        return 'sh' + c.replace('.SH', '')
+    if c.endswith(('.SZ', '.BJ')):
+        return 'sz' + c.replace('.SZ', '').replace('.BJ', '')
+    if c.endswith('.HK'):
+        return 'hk' + c.replace('.HK', '')
+    # 美股：去后缀取纯 ticker
+    for suffix in ('.O', '.N', '.A'):
+        if c.endswith(suffix):
+            return 'us' + c.replace(suffix, '')
+    return 'us' + c
+
+
+def fetch_realtime_valuation_tencent(code: str) -> dict:
+    """腾讯行情兜底源（qt.gtimg.cn，稳定、GBK 编码）。
+
+    字段位置（实测校准，2026-11-30）：
+      A股: [3]价 [39]PE(TTM) [44]/[45]总市值(亿CNY) [46]PB [52]PE静 [53]PE(TTM)
+      港股: [3]价 [39]PE(TTM) [44]/[45]总市值(亿HKD)
+      美股: [3]价 [39]PE(TTM) [45]总市值(亿USD) [47]股息率% [51]PB
+    市值统一乘 1e8 回原币种。
+    """
+    import re as _re
+    symbol = _tencent_symbol(code)
+    try:
+        url = 'https://qt.gtimg.cn/q=%s' % symbol
+        resp = requests.get(url, headers={
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Referer': 'https://gu.qq.com/',
+        }, timeout=8)
+        text = resp.content.decode('gbk', errors='ignore')
+        m = _re.search(r'="([^"]+)"', text)
+        if not m:
+            return {}
+        fields = m.group(1).split('~')
+        if len(fields) < 46:
+            return {}
+        price = _num(fields[3])
+        if price is None or price <= 0:
+            return {}
+
+        def at(idx):
+            return _num(fields[idx]) if len(fields) > idx else None
+
+        if symbol.startswith(('sh', 'sz')):
+            # A股 [44]=[45]=总市值(亿) [46]=PB [52]=PE静
+            market_cap = (at(44) or at(45))
+            market_cap = market_cap * 1e8 if market_cap else None
+            return {
+                'price': price, 'name': fields[1],
+                'market_cap': market_cap,
+                'pe_ttm': at(53) or at(39),
+                'pe_static': at(52),
+                'pe_dynamic': None,
+                'pb': at(46),
+            }
+        elif symbol.startswith('hk'):
+            market_cap = (at(44) or at(45))
+            market_cap = market_cap * 1e8 if market_cap else None
+            return {
+                'price': price, 'name': fields[1],
+                'market_cap': market_cap,
+                'pe_ttm': at(39),
+                'pe_static': None,
+                'pe_dynamic': None,
+                'pb': None,
+            }
+        else:  # 美股 usXXXX
+            market_cap = at(45)  # 亿 USD
+            market_cap = market_cap * 1e8 if market_cap else None
+            return {
+                'price': price, 'name': fields[1],
+                'market_cap': market_cap,
+                'pe_ttm': at(39),
+                'pe_static': None,
+                'pe_dynamic': None,
+                'pb': at(51),
+            }
+    except Exception as e:
+        logger.warning('腾讯行情 {} 获取失败: {}', code, e)
+        return {}
+
+
 def fetch_realtime_valuation(code: str) -> dict:
     """实时估值：市值、PE(TTM)、PE(静)、PB。
 
-    push2 接口对非浏览器请求间歇性拒连（RemoteDisconnected），
-    策略：https/http 双协议 × 3 轮重试。字段映射：
-      f43 最新价 / f116 总市值 / f162 PE(静) / f163 PE(TTM) / f164 PE(动) / f167 PB
+    主源：东财 qt/stock/get（字段全：PE静/PE动/PB）
+    兜底：腾讯 qt.gtimg.cn（东财 push2 对云服务器间歇性拒连时的备用路径）
+    字段映射（东财）：f43价/f116市值/f162 PE静/f163 PE(TTM)/f164 PE动/f167 PB
     """
     secid = _get_secid(code)
     params = {
@@ -61,7 +147,7 @@ def fetch_realtime_valuation(code: str) -> dict:
         'fltt': 2,
     }
     for scheme in ('https', 'http'):
-        for attempt in range(3):
+        for attempt in range(2):
             try:
                 url = '%s://push2.eastmoney.com/api/qt/stock/get' % scheme
                 resp = requests.get(url, params=params, headers=EM_HEADERS, timeout=8)
@@ -79,6 +165,12 @@ def fetch_realtime_valuation(code: str) -> dict:
             except Exception as e:
                 logger.warning('获取 {} 实时估值 {} 第{}次: {}', code, scheme, attempt + 1, e)
             time.sleep(0.5)
+
+    # ---- 兜底：腾讯行情 ----
+    result = fetch_realtime_valuation_tencent(code)
+    if result:
+        logger.info('{} 使用腾讯兜底源', code)
+        return result
     return {}
 
 
