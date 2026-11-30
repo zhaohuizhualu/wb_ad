@@ -48,32 +48,38 @@ DIVIDEND_CACHE_TTL = 86400  # 24h
 # ======================================================================
 
 def fetch_realtime_valuation(code: str) -> dict:
-    """通过 ulist.np 批量接口获取市值、PE(TTM)、PE(静)、PB。"""
+    """实时估值：市值、PE(TTM)、PE(静)、PB。
+
+    push2 接口对非浏览器请求间歇性拒连（RemoteDisconnected），
+    策略：https/http 双协议 × 3 轮重试。字段映射：
+      f43 最新价 / f116 总市值 / f162 PE(静) / f163 PE(TTM) / f164 PE(动) / f167 PB
+    """
     secid = _get_secid(code)
-    try:
-        url = 'https://push2.eastmoney.com/api/qt/ulist.np/get'
-        params = {
-            'secids': secid,
-            'fields': 'f2,f9,f12,f14,f20,f21,f23,f92,f115',
-            'fltt': 2,
-        }
-        resp = requests.get(url, params=params, headers=EM_HEADERS, timeout=10)
-        data = resp.json()
-        diff = (data.get('data') or {}).get('diff') or []
-        if not diff:
-            return {}
-        d = diff[0]
-        return {
-            'price': d.get('f2'),            # 最新价
-            'name': d.get('f14'),
-            'market_cap': d.get('f20'),       # 总市值（元，股票所在币种）
-            'pe_ttm': d.get('f115'),          # PE(TTM)
-            'pe_dynamic': d.get('f9'),        # PE(动)
-            'pb': d.get('f23'),               # PB
-        }
-    except Exception as e:
-        logger.warning('获取 {} 实时估值失败: {}', code, e)
-        return {}
+    params = {
+        'secid': secid,
+        'fields': 'f43,f57,f58,f116,f162,f163,f164,f167',
+        'fltt': 2,
+    }
+    for scheme in ('https', 'http'):
+        for attempt in range(3):
+            try:
+                url = '%s://push2.eastmoney.com/api/qt/stock/get' % scheme
+                resp = requests.get(url, params=params, headers=EM_HEADERS, timeout=8)
+                d = resp.json().get('data')
+                if d and d.get('f43') is not None:
+                    return {
+                        'price': d.get('f43'),
+                        'name': d.get('f58'),
+                        'market_cap': d.get('f116'),
+                        'pe_ttm': d.get('f163') or None,
+                        'pe_static': d.get('f162') or None,   # 美股此字段常为0，归一为None
+                        'pe_dynamic': d.get('f164') or None,
+                        'pb': d.get('f167') or None,
+                    }
+            except Exception as e:
+                logger.warning('获取 {} 实时估值 {} 第{}次: {}', code, scheme, attempt + 1, e)
+            time.sleep(0.5)
+    return {}
 
 
 def fetch_dividend_yield(code: str, market_cap: float = None) -> float:
@@ -469,9 +475,9 @@ def get_valuation(code: str = Query(...)):
 
     # 实时估值
     realtime = fetch_realtime_valuation(code)
-    # 股息率 = 近12个月每股分红合计 / 最新价
-    dps = fetch_dividend_yield(code)  # 每股分红合计（元）
-    price = realtime.get('price')
+    # 股息率 = 近12个月每股分红合计 / 最新价（realtime 失败时置空）
+    dps = fetch_dividend_yield(code)
+    price = realtime.get('price') if realtime else None
     if dps and price:
         realtime['dividend_yield'] = round(dps / price * 100, 2)
     else:

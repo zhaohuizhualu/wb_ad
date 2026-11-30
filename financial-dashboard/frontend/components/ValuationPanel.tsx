@@ -177,7 +177,8 @@ export default function ValuationPanel({
     )
   }
 
-  if (!data || !data.realtime || Object.keys(data.realtime).length === 0) {
+  if (!data || !data.realtime || !data.realtime.price || !data.realtime.market_cap) {
+    // 实时行情不可用（如东财接口被拒）时整个面板隐藏，避免渲染异常数据
     return null
   }
 
@@ -188,10 +189,10 @@ export default function ValuationPanel({
   const valuationCards = [
     { label: '当前市值', value: fmtBigMoney(rt.market_cap, currency) },
     { label: 'PE (TTM)', value: fmtNum(rt.pe_ttm, 2) },
+    { label: 'PE (静)', value: fmtNum(rt.pe_static, 2) },
     { label: 'PE (动)', value: fmtNum(rt.pe_dynamic, 2) },
     { label: 'PB', value: fmtNum(rt.pb, 2) },
     { label: '股息率', value: rt.dividend_yield !== null ? formatPercent(rt.dividend_yield) : '-' },
-    { label: '最新价', value: rt.price !== null ? rt.price.toFixed(2) : '-' },
   ]
 
   const latestQ: QualityMetric | undefined = quality[quality.length - 1]

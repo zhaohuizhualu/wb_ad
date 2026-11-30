@@ -189,6 +189,7 @@ export interface ValuationRealtime {
   name?: string
   market_cap: number | null
   pe_ttm: number | null
+  pe_static?: number | null
   pe_dynamic: number | null
   pb: number | null
   dividend_yield: number | null
