@@ -86,37 +86,97 @@ def _get_secid(code: str) -> str:
     return '0.' + c
 
 
-def _fetch_last_close_price(code: str) -> tuple:
-    """获取最新实时价格（f43），fallback 到昨收（f60）。"""
+def _tencent_quote(code: str):
+    """腾讯行情兜底：qt.gtimg.cn，返回 (price, date_str) 或 (None, None)。
+
+    响应为 GBK 的 v_symbol="...~..." 格式，[3]=现价，[30]=行情时间。
+    """
+    import re as _re
+    c = code.upper()
+    if c.endswith('.SH'):
+        symbol = 'sh' + c.replace('.SH', '')
+    elif c.endswith(('.SZ', '.BJ')):
+        symbol = 'sz' + c.replace('.SZ', '').replace('.BJ', '')
+    elif c.endswith('.HK'):
+        symbol = 'hk' + c.replace('.HK', '')
+    else:
+        for suffix in ('.O', '.N', '.A'):
+            if c.endswith(suffix):
+                symbol = 'us' + c.replace(suffix, '')
+                break
+        else:
+            symbol = 'us' + c
     try:
-        secid = _get_secid(code)
-        url = 'https://push2.eastmoney.com/api/qt/stock/get'
-        params = {
-            'secid': secid,
-            'fields': 'f43,f44,f45,f46,f47,f48,f57,f58,f60,f170',
-            'fltt': 2,
-        }
-        resp = requests.get(url, params=params, timeout=10)
-        data = resp.json()
-        info = data.get('data')
-        if not info:
-            logger.warning('东方财富未找到股票: {} (secid={})', code, secid)
+        resp = requests.get(
+            'https://qt.gtimg.cn/q=%s' % symbol,
+            headers={
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Referer': 'https://gu.qq.com/',
+            },
+            timeout=8,
+        )
+        text = resp.content.decode('gbk', errors='ignore')
+        m = _re.search(r'="([^"]+)"', text)
+        if not m:
             return None, None
-
-        # f43 = 最新实时价（盘中/盘前/盘后），f60 = 昨收
-        latest = info.get('f43')
-        last_close = info.get('f60')
-
-        # 优先使用最新实时价，若不可用则 fallback 到昨收
-        price = latest if latest is not None else last_close
-
-        from datetime import datetime
-        date_str = datetime.now().strftime('%Y-%m-%d')
-
+        fields = m.group(1).split('~')
+        if len(fields) < 4:
+            return None, None
+        try:
+            price = float(fields[3])
+        except (TypeError, ValueError):
+            return None, None
+        if price <= 0:
+            return None, None
+        # 时间字段 [30]: A股 20261201145509 / 港美股 "2026/11/30 16:08:19"
+        raw_date = fields[30] if len(fields) > 30 else ''
+        date_str = ''
+        if raw_date[:8].isdigit() and len(raw_date) >= 8:
+            date_str = '%s-%s-%s' % (raw_date[:4], raw_date[4:6], raw_date[6:8])
+        elif len(raw_date) >= 10:
+            date_str = raw_date[:10].replace('/', '-')
+        if not date_str:
+            from datetime import datetime
+            date_str = datetime.now().strftime('%Y-%m-%d')
         return price, date_str
     except Exception as e:
-        logger.warning('获取 {} 股价失败: {}', code, e)
+        logger.warning('腾讯行情 {} 获取失败: {}', code, e)
         return None, None
+
+
+def _fetch_last_close_price(code: str) -> tuple:
+    """获取最新实时价格：东财 push2 主源 -> 腾讯行情兜底。"""
+    # ---- 主源：东方财富 ----
+    for scheme in ('https', 'http'):
+        try:
+            secid = _get_secid(code)
+            url = '%s://push2.eastmoney.com/api/qt/stock/get' % scheme
+            params = {
+                'secid': secid,
+                'fields': 'f43,f60',
+                'fltt': 2,
+            }
+            resp = requests.get(url, params=params, timeout=8, headers={
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Referer': 'https://quote.eastmoney.com/',
+            })
+            info = resp.json().get('data')
+            if info:
+                # f43 = 最新实时价（盘中/盘前/盘后），f60 = 昨收
+                price = info.get('f43') if info.get('f43') is not None else info.get('f60')
+                if price is not None:
+                    from datetime import datetime
+                    return price, datetime.now().strftime('%Y-%m-%d')
+        except Exception as e:
+            logger.warning('东财 {} {} 获取失败: {}', code, scheme, e)
+
+    # ---- 兜底：腾讯行情 ----
+    price, date_str = _tencent_quote(code)
+    if price is not None:
+        return price, date_str
+
+    logger.warning('获取 {} 股价失败（东财+腾讯均失败）', code)
+    return None, None
 
 
 def _validate_stock_code(code: str) -> tuple:
