@@ -848,9 +848,13 @@ export default function PortfolioPage() {
     return { cost: round2(margin), profit: round2(netPremium), profitRate: profitRate !== null ? round2(profitRate) : null }
   }
 
-  // 清仓总览：所有已清仓股票+期权的合计
-  const closedTotalCost = closedStocks.reduce((s, i) => s + (i.buy_total || 0), 0) + closedOptions.reduce((s, i) => s + (i.margin || 0), 0)
-  const closedTotalProfit = closedStocks.reduce((s, i) => s + (i.profit || 0), 0) + closedOptions.reduce((s, i) => s + (i.net_premium || 0), 0)
+  // 清仓总览：所有已清仓股票+期权的合计（各市场按汇率折算为人民币后加总）
+  const closedTotalCost =
+    closedStocks.reduce((s, i) => s + (i.buy_total || 0) * getMarketRate(i.market, summary), 0) +
+    closedOptions.reduce((s, i) => s + (i.margin || 0) * getMarketRate(i.market, summary), 0)
+  const closedTotalProfit =
+    closedStocks.reduce((s, i) => s + (i.profit || 0) * getMarketRate(i.market, summary), 0) +
+    closedOptions.reduce((s, i) => s + (i.net_premium || 0) * getMarketRate(i.market, summary), 0)
   const closedTotalProfitRate = closedTotalCost > 0 ? (closedTotalProfit / closedTotalCost * 100) : null
 
   const handleDeleteClosedStock = async (id: number) => {
@@ -1062,25 +1066,29 @@ export default function PortfolioPage() {
             ) : (
               marketOrder.map(market => {
                 const marketItems = grouped[market] || []
-                const marketSummary = summary?.markets?.[market]
 
                 if (marketItems.length === 0) return null
+
+                // 市场小计：用本市场原币种计算（明细与汇总口径一致）
+                const nativeMarketValue = marketItems.reduce((s, i) => s + ((calcMarketValue(i) ?? 0)), 0)
+                const nativeCost = marketItems.reduce((s, i) => s + ((i.avg_cost ?? 0) * (i.shares ?? 0)), 0)
+                const nativeProfit = nativeMarketValue - nativeCost
+                const nativeProfitRate = nativeCost > 0 ? (nativeProfit / nativeCost * 100) : null
+                const nativeSymbol = getMarketCurrency(market)
 
                 return (
                   <div key={market} className="rounded-lg bg-white shadow">
                     <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
                       <h2 className="text-lg font-bold text-gray-900">{market} 持仓</h2>
-                      {marketSummary && (
-                        <div className="flex gap-4 text-sm">
-                          <span className="text-gray-500">市值<span className="text-xs text-gray-400">(¥)</span>: <span className="font-semibold text-gray-900">{formatCurrency(marketSummary.total_market_value)}</span></span>
-                          <span className="text-gray-500">成本<span className="text-xs text-gray-400">(¥)</span>: <span className="font-semibold text-gray-900">{formatCurrency(marketSummary.total_cost)}</span></span>
-                          <span className="text-gray-500">盈亏<span className="text-xs text-gray-400">(¥)</span>: <span className={`font-semibold ${profitColor(marketSummary.profit_rate)}`}>{' '}{formatCurrency(marketSummary.total_profit)}</span></span>
-                          <span className={`font-semibold ${profitColor(marketSummary.profit_rate)}`}>
-                            {marketSummary.profit_rate !== null && marketSummary.profit_rate !== undefined
-                              ? (marketSummary.profit_rate >= 0 ? '+' : '') + formatNumber(marketSummary.profit_rate, 2) + '%' : ''}
-                          </span>
-                        </div>
-                      )}
+                      <div className="flex gap-4 text-sm">
+                        <span className="text-gray-500">市值: <span className="font-semibold text-gray-900">{nativeSymbol}{formatNumber(nativeMarketValue, 2)}</span></span>
+                        <span className="text-gray-500">成本: <span className="font-semibold text-gray-900">{nativeSymbol}{formatNumber(nativeCost, 2)}</span></span>
+                        <span className="text-gray-500">盈亏: <span className={`font-semibold ${profitColor(nativeProfitRate)}`}>{' '}{(nativeProfit >= 0 ? '+' : '')}{nativeSymbol}{formatNumber(nativeProfit, 2)}</span></span>
+                        <span className={`font-semibold ${profitColor(nativeProfitRate)}`}>
+                          {nativeProfitRate !== null
+                            ? (nativeProfitRate >= 0 ? '+' : '') + formatNumber(nativeProfitRate, 2) + '%' : ''}
+                        </span>
+                      </div>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full">
