@@ -10,8 +10,18 @@ export default function BlogHome() {
     <main className="min-h-screen">
       <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto max-w-3xl px-6 py-8">
-          <h1 className="text-2xl font-bold">我的博客</h1>
-          <p className="mt-1 text-sm text-gray-500">工作记录与技术笔记</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">我的博客</h1>
+              <p className="mt-1 text-sm text-gray-500">工作记录与技术笔记</p>
+            </div>
+            <Link
+              href="/edit"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-blue-700"
+            >
+              ✏️ 写文章
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -27,9 +37,17 @@ export default function BlogHome() {
           <div className="space-y-6">
             {posts.map((post) => (
               <article key={post.slug} className="rounded-lg border border-gray-100 bg-white p-6 shadow-sm transition hover:shadow-md">
-                <Link href={`/post/${post.slug}`}>
-                  <h2 className="text-xl font-bold hover:text-blue-600">{post.title}</h2>
-                </Link>
+                <div className="flex items-start justify-between gap-4">
+                  <Link href={`/post/${post.slug}`} className="flex-1">
+                    <h2 className="text-xl font-bold hover:text-blue-600">{post.title}</h2>
+                  </Link>
+                  <Link
+                    href={`/edit?slug=${encodeURIComponent(post.slug)}`}
+                    className="shrink-0 rounded border border-gray-200 px-2 py-1 text-xs text-gray-500 hover:bg-gray-50"
+                  >
+                    编辑
+                  </Link>
+                </div>
                 {post.date && (
                   <time className="mt-1 block text-sm text-gray-500">{post.date}</time>
                 )}

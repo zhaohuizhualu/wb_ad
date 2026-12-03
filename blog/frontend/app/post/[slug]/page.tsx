@@ -16,9 +16,17 @@ export default function PostPage({ params }: { params: { slug: string } }) {
     <main className="min-h-screen">
       <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto max-w-3xl px-6 py-6">
-          <Link href="/" className="text-sm text-blue-600 hover:underline">
-            ← 返回列表
-          </Link>
+          <div className="flex items-center justify-between">
+            <Link href="/" className="text-sm text-blue-600 hover:underline">
+              ← 返回列表
+            </Link>
+            <Link
+              href={`/edit?slug=${encodeURIComponent(post.slug)}`}
+              className="rounded border border-gray-300 px-3 py-1 text-sm text-gray-600 hover:bg-gray-50"
+            >
+              ✏️ 编辑
+            </Link>
+          </div>
           <h1 className="mt-3 text-2xl font-bold">{post.title}</h1>
           {post.date && (
             <time className="mt-1 block text-sm text-gray-500">{post.date}</time>
