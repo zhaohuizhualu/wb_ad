@@ -27,7 +27,10 @@
 .prose-blog blockquote { border-left: 4px solid #3b82f6; padding: 0.5rem 1rem; background: #eff6ff; color: #1e40af; margin-bottom: 1.25rem; border-radius: 0 0.25rem 0.25rem 0; }
 .prose-blog blockquote p { margin-bottom: 0; }
 
-.prose-blog img { max-width: 100%; border-radius: 0.5rem; margin: 1.5rem 0; }
+.prose-blog img { max-width: 100%; border-radius: 0.5rem; margin: 1.5rem 0; cursor: zoom-in; }
+/* SVG 结构图：保持 1100px 可读宽度，容器横向滚动而非压缩成糊图 */
+.prose-blog img[src$=".svg"] { width: 1100px; max-width: none; display: block; }
+article { overflow-x: auto; }
 
 .prose-blog table { width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 0.9rem; display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .prose-blog thead { background: #f9fafb; }

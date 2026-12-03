@@ -1,148 +1,179 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1212 880" style="background:#ffffff">
-<svg width="1212" height="880" viewBox="0 0 1212 880" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GSU 到 ESU 序列模块结构示意图：GSU 按相似度从 200 条长期行为中筛出 Top-20，ESU 用目标注意力精读，输出 32 维序列表示">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1212 880" width="100%" role="img" aria-label="GSU 到 ESU 序列模块结构示意图：GSU 按相似度从 200 条长期行为中筛出 Top-20，ESU 用目标注意力精读，输出 32 维序列表示">
+  <style>
+    svg {
+      /* 浅色主题（与源 HTML 一致） */
+      --page:#f9f9f7;        --surface-1:#fcfcfb;
+      --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
+      --line:#c3c2b7;        --hairline:rgba(11,11,11,0.10);
+      --box-bg:#ffffff;
+      --in:#2a78d6;   --in-bg:#e8f1fc;
+      --proc:#1baf7a; --proc-bg:#e4f5ee;
+      --att:#eb6834;  --att-bg:#fdeee6;
+      --out:#4a3aa7;  --out-bg:#eceafb;
+      background: var(--page);
+      border-radius: 14px;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --page:#0d0d0d;      --surface-1:#1a1a19;
+        --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+        --line:#383835;      --hairline:rgba(255,255,255,0.10);
+        --box-bg:#232322;
+        --in:#3987e5;   --in-bg:#203042;
+        --proc:#199e70; --proc-bg:#1a342b;
+        --att:#d95926;  --att-bg:#40271b;
+        --out:#9085e9;  --out-bg:#323044;
+      }
+    }
+    text { font-family: inherit; }
+  </style>
+
+  <!-- 提取自 module_diagrams.html，自适应深浅色 -->
+
   <defs>
     <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 8 5 L 0 9 z" fill="#c3c2b7"/>
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--line)"/>
     </marker>
   </defs>
 
   <!-- 标题 -->
-  <text x="36" y="42" font-size="20" font-weight="700" fill="#0b0b0b">GSU → ESU 序列模块 · 长期行为目标注意力</text>
-  <text x="36" y="64" font-size="12.5" fill="#52514e">两级漏斗：GSU（粗筛）从 200 条长期行为里挑出与候选最相似的 20 条，ESU（精读）对这 20 条做目标注意力，产出序列表示</text>
+  <text x="36" y="42" font-size="20" font-weight="700" fill="var(--text-primary)">GSU → ESU 序列模块 · 长期行为目标注意力</text>
+  <text x="36" y="64" font-size="12.5" fill="var(--text-secondary)">两级漏斗：GSU（粗筛）从 200 条长期行为里挑出与候选最相似的 20 条，ESU（精读）对这 20 条做目标注意力，产出序列表示</text>
 
   <!-- 图例 -->
-  <g font-size="12" fill="#52514e">
-    <circle cx="884" cy="38" r="5" fill="#2a78d6"/><text x="895" y="42">序列输入</text>
-    <circle cx="972" cy="38" r="5" fill="#1baf7a"/><text x="983" y="42">GSU 筛选</text>
-    <circle cx="1060" cy="38" r="5" fill="#eb6834"/><text x="1071" y="42">ESU 注意力</text>
+  <g font-size="12" fill="var(--text-secondary)">
+    <circle cx="884" cy="38" r="5" fill="var(--in)"/><text x="895" y="42">序列输入</text>
+    <circle cx="972" cy="38" r="5" fill="var(--proc)"/><text x="983" y="42">GSU 筛选</text>
+    <circle cx="1060" cy="38" r="5" fill="var(--att)"/><text x="1071" y="42">ESU 注意力</text>
   </g>
 
   <!-- ============ GSU 输入 ============ -->
-  <rect x="36" y="96" width="330" height="280" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="36" y="96" width="330" height="4" rx="2" fill="#2a78d6"/>
-  <text x="54" y="124" font-size="14.5" font-weight="700" fill="#0b0b0b">用户长期行为序列</text>
-  <text x="54" y="144" font-size="11.5" fill="#898781">三条并行序列，按位置一一对齐，各 200 长</text>
+  <rect x="36" y="96" width="330" height="280" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="36" y="96" width="330" height="4" rx="2" fill="var(--in)"/>
+  <text x="54" y="124" font-size="14.5" font-weight="700" fill="var(--text-primary)">用户长期行为序列</text>
+  <text x="54" y="144" font-size="11.5" fill="var(--text-muted)">三条并行序列，按位置一一对齐，各 200 长</text>
 
   <!-- 序列 1: 用户ID序列 -->
-  <text x="54" y="172" font-size="12" font-weight="600" fill="#52514e">用户 ID 序列（slot 982）</text>
+  <text x="54" y="172" font-size="12" font-weight="600" fill="var(--text-secondary)">用户 ID 序列（slot 982）</text>
   <g>
-    <rect x="54" y="180" width="294" height="20" rx="4" fill="#e8f1fc"/>
-    <rect x="58" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".8"/><rect x="74" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".3"/><rect x="90" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".65"/><rect x="106" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".2"/><rect x="122" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".9"/><rect x="138" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".4"/><rect x="154" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".7"/><rect x="170" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".55"/><rect x="186" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".85"/><rect x="202" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".25"/><rect x="218" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".6"/><rect x="234" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".75"/><rect x="250" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".35"/><rect x="266" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".5"/><rect x="282" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".88"/><rect x="298" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".3"/><rect x="314" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".68"/><rect x="330" y="184" width="12" height="12" rx="2" fill="#2a78d6" opacity=".45"/>
+    <rect x="54" y="180" width="294" height="20" rx="4" fill="var(--in-bg)"/>
+    <rect x="58" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".8"/><rect x="74" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".3"/><rect x="90" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".65"/><rect x="106" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".2"/><rect x="122" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".9"/><rect x="138" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".4"/><rect x="154" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".7"/><rect x="170" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".55"/><rect x="186" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".85"/><rect x="202" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".25"/><rect x="218" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".6"/><rect x="234" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".75"/><rect x="250" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".35"/><rect x="266" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".5"/><rect x="282" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".88"/><rect x="298" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".3"/><rect x="314" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".68"/><rect x="330" y="184" width="12" height="12" rx="2" fill="var(--in)" opacity=".45"/>
   </g>
-  <text x="54" y="220" font-size="10.5" fill="#898781">行为主体是谁（ads_sg_cust_uid_seq）</text>
+  <text x="54" y="220" font-size="10.5" fill="var(--text-muted)">行为主体是谁（ads_sg_cust_uid_seq）</text>
 
   <!-- 序列 2: 时间差序列 -->
-  <text x="54" y="248" font-size="12" font-weight="600" fill="#52514e">时间差分桶序列（slot 990）</text>
+  <text x="54" y="248" font-size="12" font-weight="600" fill="var(--text-secondary)">时间差分桶序列（slot 990）</text>
   <g>
-    <rect x="54" y="256" width="294" height="20" rx="4" fill="#e8f1fc"/>
-    <rect x="58" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".25"/><rect x="74" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".25"/><rect x="90" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".55"/><rect x="106" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".55"/><rect x="122" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".85"/><rect x="138" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".85"/><rect x="154" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".6"/><rect x="170" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".6"/><rect x="186" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".35"/><rect x="202" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".35"/><rect x="218" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".7"/><rect x="234" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".7"/><rect x="250" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".45"/><rect x="266" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".45"/><rect x="282" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".8"/><rect x="298" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".3"/><rect x="314" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".3"/><rect x="330" y="260" width="12" height="12" rx="2" fill="#2a78d6" opacity=".65"/>
+    <rect x="54" y="256" width="294" height="20" rx="4" fill="var(--in-bg)"/>
+    <rect x="58" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".25"/><rect x="74" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".25"/><rect x="90" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".55"/><rect x="106" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".55"/><rect x="122" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".85"/><rect x="138" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".85"/><rect x="154" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".6"/><rect x="170" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".6"/><rect x="186" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".35"/><rect x="202" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".35"/><rect x="218" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".7"/><rect x="234" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".7"/><rect x="250" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".45"/><rect x="266" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".45"/><rect x="282" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".8"/><rect x="298" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".3"/><rect x="314" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".3"/><rect x="330" y="260" width="12" height="12" rx="2" fill="var(--in)" opacity=".65"/>
   </g>
-  <text x="54" y="296" font-size="10.5" fill="#898781">该行为距现在多久（分桶 ID）</text>
+  <text x="54" y="296" font-size="10.5" fill="var(--text-muted)">该行为距现在多久（分桶 ID）</text>
 
   <!-- 序列 3: 行为类型序列 -->
-  <text x="54" y="324" font-size="12" font-weight="600" fill="#52514e">行为类型序列（slot 991）</text>
+  <text x="54" y="324" font-size="12" font-weight="600" fill="var(--text-secondary)">行为类型序列（slot 991）</text>
   <g>
-    <rect x="54" y="332" width="294" height="20" rx="4" fill="#e8f1fc"/>
-    <rect x="58" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".7"/><rect x="74" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".7"/><rect x="90" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".4"/><rect x="106" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".4"/><rect x="122" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".85"/><rect x="138" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".85"/><rect x="154" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".55"/><rect x="170" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".55"/><rect x="186" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".3"/><rect x="202" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".3"/><rect x="218" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".75"/><rect x="234" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".75"/><rect x="250" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".5"/><rect x="266" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".5"/><rect x="282" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".9"/><rect x="298" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".35"/><rect x="314" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".6"/><rect x="330" y="336" width="12" height="12" rx="2" fill="#2a78d6" opacity=".45"/>
+    <rect x="54" y="332" width="294" height="20" rx="4" fill="var(--in-bg)"/>
+    <rect x="58" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".7"/><rect x="74" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".7"/><rect x="90" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".4"/><rect x="106" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".4"/><rect x="122" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".85"/><rect x="138" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".85"/><rect x="154" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".55"/><rect x="170" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".55"/><rect x="186" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".3"/><rect x="202" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".3"/><rect x="218" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".75"/><rect x="234" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".75"/><rect x="250" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".5"/><rect x="266" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".5"/><rect x="282" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".9"/><rect x="298" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".35"/><rect x="314" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".6"/><rect x="330" y="336" width="12" height="12" rx="2" fill="var(--in)" opacity=".45"/>
   </g>
-  <text x="54" y="372" font-size="10.5" fill="#898781">是点击 / 转化 / 曝光等哪种行为</text>
+  <text x="54" y="372" font-size="10.5" fill="var(--text-muted)">是点击 / 转化 / 曝光等哪种行为</text>
 
   <!-- 相似度输入（侧边） -->
-  <rect x="410" y="96" width="240" height="150" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="410" y="96" width="240" height="4" rx="2" fill="#2a78d6"/>
-  <text x="428" y="124" font-size="13.5" font-weight="700" fill="#0b0b0b">候选广告相似度</text>
-  <text x="428" y="146" font-size="11.5" fill="#52514e">mm_simscores_long 前 200 维</text>
-  <text x="428" y="168" font-size="11.5" fill="#898781">每个历史位置与候选的相似分</text>
+  <rect x="410" y="96" width="240" height="150" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="410" y="96" width="240" height="4" rx="2" fill="var(--in)"/>
+  <text x="428" y="124" font-size="13.5" font-weight="700" fill="var(--text-primary)">候选广告相似度</text>
+  <text x="428" y="146" font-size="11.5" fill="var(--text-secondary)">mm_simscores_long 前 200 维</text>
+  <text x="428" y="168" font-size="11.5" fill="var(--text-muted)">每个历史位置与候选的相似分</text>
   <!-- 相似度分数条（与序列位置对齐，几格高亮表示过阈值） -->
   <g>
-    <rect x="428" y="182" width="204" height="20" rx="4" fill="#e8f1fc"/>
-    <rect x="432" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".85"/><rect x="446" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".2"/><rect x="460" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".65"/><rect x="474" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".15"/><rect x="488" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".9"/><rect x="502" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".4"/><rect x="516" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".75"/><rect x="530" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".55"/><rect x="544" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".88"/><rect x="558" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".25"/><rect x="572" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".6"/><rect x="586" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".8"/><rect x="600" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".35"/><rect x="614" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".5"/><rect x="614" y="186" width="10" height="12" rx="2" fill="#2a78d6" opacity=".5"/>
+    <rect x="428" y="182" width="204" height="20" rx="4" fill="var(--in-bg)"/>
+    <rect x="432" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".85"/><rect x="446" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".2"/><rect x="460" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".65"/><rect x="474" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".15"/><rect x="488" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".9"/><rect x="502" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".4"/><rect x="516" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".75"/><rect x="530" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".55"/><rect x="544" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".88"/><rect x="558" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".25"/><rect x="572" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".6"/><rect x="586" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".8"/><rect x="600" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".35"/><rect x="614" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".5"/><rect x="614" y="186" width="10" height="12" rx="2" fill="var(--in)" opacity=".5"/>
   </g>
-  <text x="428" y="226" font-size="10.5" fill="#898781">阈值 0.3 以下的位置在 GSU 中被剔除</text>
+  <text x="428" y="226" font-size="10.5" fill="var(--text-muted)">阈值 0.3 以下的位置在 GSU 中被剔除</text>
 
   <!-- GSU 主框 -->
-  <rect x="410" y="276" width="240" height="240" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="410" y="276" width="240" height="4" rx="2" fill="#1baf7a"/>
-  <text x="428" y="304" font-size="15" font-weight="700" fill="#0b0b0b">GSU · 相似度粗筛</text>
-  <text x="428" y="328" font-size="12" fill="#52514e">① 剔除 score &lt; 0.3 的位置</text>
-  <text x="428" y="348" font-size="12" fill="#52514e">② 按 score 取 Top-20</text>
-  <text x="428" y="368" font-size="11.5" fill="#898781">   并列分数时偏近期的行为优先</text>
-  <text x="428" y="392" font-size="12" fill="#52514e">③ 结果按时间序重排</text>
-  <text x="428" y="412" font-size="11.5" fill="#898781">   不足 20 条时尾部补空</text>
+  <rect x="410" y="276" width="240" height="240" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="410" y="276" width="240" height="4" rx="2" fill="var(--proc)"/>
+  <text x="428" y="304" font-size="15" font-weight="700" fill="var(--text-primary)">GSU · 相似度粗筛</text>
+  <text x="428" y="328" font-size="12" fill="var(--text-secondary)">① 剔除 score &lt; 0.3 的位置</text>
+  <text x="428" y="348" font-size="12" fill="var(--text-secondary)">② 按 score 取 Top-20</text>
+  <text x="428" y="368" font-size="11.5" fill="var(--text-muted)">   并列分数时偏近期的行为优先</text>
+  <text x="428" y="392" font-size="12" fill="var(--text-secondary)">③ 结果按时间序重排</text>
+  <text x="428" y="412" font-size="11.5" fill="var(--text-muted)">   不足 20 条时尾部补空</text>
   <!-- 200→20 漏斗示意 -->
   <g>
-    <path d="M 428 428 L 628 468 L 628 492 L 428 492 Z" fill="#e4f5ee"/>
-    <line x1="428" y1="428" x2="628" y2="468" stroke="#1baf7a" stroke-width="1.5"/>
-    <line x1="428" y1="492" x2="628" y2="492" stroke="#1baf7a" stroke-width="1.5"/>
-    <text x="440" y="452" font-size="10.5" fill="#52514e">200 条</text>
-    <text x="560" y="486" font-size="10.5" font-weight="600" fill="#0b0b0b">20 条</text>
+    <path d="M 428 428 L 628 468 L 628 492 L 428 492 Z" fill="var(--proc-bg)"/>
+    <line x1="428" y1="428" x2="628" y2="468" stroke="var(--proc)" stroke-width="1.5"/>
+    <line x1="428" y1="492" x2="628" y2="492" stroke="var(--proc)" stroke-width="1.5"/>
+    <text x="440" y="452" font-size="10.5" fill="var(--text-secondary)">200 条</text>
+    <text x="560" y="486" font-size="10.5" font-weight="600" fill="var(--text-primary)">20 条</text>
   </g>
 
   <!-- 序列 → GSU 箭头 -->
-  <g stroke="#c3c2b7" stroke-width="1.5" fill="none">
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
     <path d="M 366 236 C 392 236, 388 330, 404 350" marker-end="url(#arr2)"/>
   </g>
   <!-- 相似度 → GSU -->
-  <line x1="530" y1="246" x2="530" y2="270" stroke="#c3c2b7" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <line x1="530" y1="246" x2="530" y2="270" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr2)"/>
 
   <!-- GSU → ESU -->
-  <line x1="650" y1="396" x2="700" y2="396" stroke="#c3c2b7" stroke-width="1.5" marker-end="url(#arr2)"/>
-  <text x="654" y="384" font-size="10.5" fill="#898781">20 条×3 序列</text>
+  <line x1="650" y1="396" x2="700" y2="396" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <text x="654" y="384" font-size="10.5" fill="var(--text-muted)">20 条×3 序列</text>
 
   <!-- ============ ESU ============ -->
-  <rect x="706" y="120" width="470" height="396" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="706" y="120" width="470" height="4" rx="2" fill="#eb6834"/>
-  <text x="724" y="150" font-size="15" font-weight="700" fill="#0b0b0b">ESU · 目标多头注意力精读</text>
+  <rect x="706" y="120" width="470" height="396" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="706" y="120" width="470" height="4" rx="2" fill="var(--att)"/>
+  <text x="724" y="150" font-size="15" font-weight="700" fill="var(--text-primary)">ESU · 目标多头注意力精读</text>
 
   <!-- 目标 Query -->
-  <rect x="724" y="168" width="200" height="64" rx="8" fill="#fdeee6"/>
-  <text x="824" y="192" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0b0b0b">目标：当前候选广告</text>
-  <text x="824" y="210" text-anchor="middle" font-size="11" fill="#52514e">广告 embedding（att_tar）→ Q 投影</text>
+  <rect x="724" y="168" width="200" height="64" rx="8" fill="var(--att-bg)"/>
+  <text x="824" y="192" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text-primary)">目标：当前候选广告</text>
+  <text x="824" y="210" text-anchor="middle" font-size="11" fill="var(--text-secondary)">广告 embedding（att_tar）→ Q 投影</text>
 
   <!-- K/V 序列 -->
-  <rect x="724" y="248" width="200" height="64" rx="8" fill="#fdeee6"/>
-  <text x="824" y="272" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0b0b0b">GSU 筛出的 20 条行为</text>
-  <text x="824" y="290" text-anchor="middle" font-size="11" fill="#52514e">拼接 embedding → K / V 投影</text>
+  <rect x="724" y="248" width="200" height="64" rx="8" fill="var(--att-bg)"/>
+  <text x="824" y="272" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text-primary)">GSU 筛出的 20 条行为</text>
+  <text x="824" y="290" text-anchor="middle" font-size="11" fill="var(--text-secondary)">拼接 embedding → K / V 投影</text>
 
   <!-- 相似度融合 -->
-  <rect x="724" y="328" width="200" height="64" rx="8" fill="#fdeee6"/>
-  <text x="824" y="352" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0b0b0b">相似度先验融合</text>
-  <text x="824" y="370" text-anchor="middle" font-size="11" fill="#52514e">注意力权重 ⊕ ReLU(相似度)</text>
+  <rect x="724" y="328" width="200" height="64" rx="8" fill="var(--att-bg)"/>
+  <text x="824" y="352" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text-primary)">相似度先验融合</text>
+  <text x="824" y="370" text-anchor="middle" font-size="11" fill="var(--text-secondary)">注意力权重 ⊕ ReLU(相似度)</text>
 
   <!-- 4 头注意力 -->
-  <rect x="950" y="168" width="204" height="224" rx="8" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="950" y="168" width="204" height="4" rx="2" fill="#eb6834"/>
-  <text x="1052" y="196" text-anchor="middle" font-size="13" font-weight="700" fill="#0b0b0b">4 头注意力</text>
-  <text x="1052" y="216" text-anchor="middle" font-size="11" fill="#898781">每头 8 维，独立打分</text>
+  <rect x="950" y="168" width="204" height="224" rx="8" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="950" y="168" width="204" height="4" rx="2" fill="var(--att)"/>
+  <text x="1052" y="196" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">4 头注意力</text>
+  <text x="1052" y="216" text-anchor="middle" font-size="11" fill="var(--text-muted)">每头 8 维，独立打分</text>
   <!-- score 表达式 -->
-  <text x="962" y="248" font-size="11.5" fill="#52514e">权重 = softmax( Q·Kᵀ / √d )</text>
-  <text x="962" y="270" font-size="11.5" fill="#52514e">　　与 γ₁·权重 + γ₂·相似度 融合</text>
-  <text x="962" y="292" font-size="11.5" fill="#52514e">　　再归一化后加权求和 V</text>
+  <text x="962" y="248" font-size="11.5" fill="var(--text-secondary)">权重 = softmax( Q·Kᵀ / √d )</text>
+  <text x="962" y="270" font-size="11.5" fill="var(--text-secondary)">　　与 γ₁·权重 + γ₂·相似度 融合</text>
+  <text x="962" y="292" font-size="11.5" fill="var(--text-secondary)">　　再归一化后加权求和 V</text>
   <!-- 4 个头示意 -->
   <g>
-    <rect x="976" y="312" width="36" height="26" rx="5" fill="#fdeee6" stroke="#eb6834" stroke-opacity=".4"/><text x="994" y="329" text-anchor="middle" font-size="10.5" fill="#0b0b0b">头1</text>
-    <rect x="1020" y="312" width="36" height="26" rx="5" fill="#fdeee6" stroke="#eb6834" stroke-opacity=".4"/><text x="1038" y="329" text-anchor="middle" font-size="10.5" fill="#0b0b0b">头2</text>
-    <rect x="1064" y="312" width="36" height="26" rx="5" fill="#fdeee6" stroke="#eb6834" stroke-opacity=".4"/><text x="1082" y="329" text-anchor="middle" font-size="10.5" fill="#0b0b0b">头3</text>
-    <rect x="1108" y="312" width="36" height="26" rx="5" fill="#fdeee6" stroke="#eb6834" stroke-opacity=".4"/><text x="1126" y="329" text-anchor="middle" font-size="10.5" fill="#0b0b0b">头4</text>
+    <rect x="976" y="312" width="36" height="26" rx="5" fill="var(--att-bg)" stroke="var(--att)" stroke-opacity=".4"/><text x="994" y="329" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">头1</text>
+    <rect x="1020" y="312" width="36" height="26" rx="5" fill="var(--att-bg)" stroke="var(--att)" stroke-opacity=".4"/><text x="1038" y="329" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">头2</text>
+    <rect x="1064" y="312" width="36" height="26" rx="5" fill="var(--att-bg)" stroke="var(--att)" stroke-opacity=".4"/><text x="1082" y="329" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">头3</text>
+    <rect x="1108" y="312" width="36" height="26" rx="5" fill="var(--att-bg)" stroke="var(--att)" stroke-opacity=".4"/><text x="1126" y="329" text-anchor="middle" font-size="10.5" fill="var(--text-primary)">头4</text>
   </g>
-  <text x="1052" y="364" text-anchor="middle" font-size="10.5" fill="#898781">输出投影 + LayerNorm + 有效性门控</text>
+  <text x="1052" y="364" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">输出投影 + LayerNorm + 有效性门控</text>
 
   <!-- 内部箭头 -->
-  <g stroke="#c3c2b7" stroke-width="1.5" fill="none">
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
     <line x1="924" y1="200" x2="944" y2="200" marker-end="url(#arr2)"/>
     <line x1="924" y1="280" x2="944" y2="280" marker-end="url(#arr2)"/>
     <line x1="924" y1="360" x2="944" y2="340" marker-end="url(#arr2)"/>
   </g>
 
   <!-- ESU 输出 -->
-  <line x1="1052" y1="392" x2="1052" y2="420" stroke="#c3c2b7" stroke-width="1.5" marker-end="url(#arr2)"/>
-  <rect x="950" y="424" width="204" height="68" rx="10" fill="#eceafb"/>
-  <text x="1052" y="450" text-anchor="middle" font-size="13" font-weight="700" fill="#0b0b0b">序列表示 32 维</text>
-  <text x="1052" y="470" text-anchor="middle" font-size="11" fill="#52514e">拼入 Deep 输入（与 SimTier 并列）</text>
+  <line x1="1052" y1="392" x2="1052" y2="420" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <rect x="950" y="424" width="204" height="68" rx="10" fill="var(--out-bg)"/>
+  <text x="1052" y="450" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text-primary)">序列表示 32 维</text>
+  <text x="1052" y="470" text-anchor="middle" font-size="11" fill="var(--text-secondary)">拼入 Deep 输入（与 SimTier 并列）</text>
 
   <!-- 脚注 -->
-  <text x="36" y="560" font-size="11.5" fill="#898781">两级设计的动机：200 条全量行为直接做注意力计算量大且噪声高；GSU 用相似度把范围缩到 20 条"与候选最相关"的历史，ESU 再在 4 个子空间里细看"哪些行为最能解释这次转化"。</text>
-  <text x="36" y="582" font-size="11.5" fill="#898781">相似度贯穿两级：GSU 用它筛（阈值 0.3 + Top-20），ESU 用它当先验（γ₂ 融合），与 SimTier 的分布统计形成"点—面"互补。</text>
-  <text x="36" y="612" font-size="11" fill="#898781">代码：multi_scene_multimodal_long_seq.py · generate_topk_indices() / selected_history() / MultiHeadTargetAttention；配置：top_k=20, sim_threshold=0.3, mha_num_heads=4, att_output_dim=32</text>
-</svg>
+  <text x="36" y="560" font-size="11.5" fill="var(--text-muted)">两级设计的动机：200 条全量行为直接做注意力计算量大且噪声高；GSU 用相似度把范围缩到 20 条"与候选最相关"的历史，ESU 再在 4 个子空间里细看"哪些行为最能解释这次转化"。</text>
+  <text x="36" y="582" font-size="11.5" fill="var(--text-muted)">相似度贯穿两级：GSU 用它筛（阈值 0.3 + Top-20），ESU 用它当先验（γ₂ 融合），与 SimTier 的分布统计形成"点—面"互补。</text>
+  <text x="36" y="612" font-size="11" fill="var(--text-muted)">代码：multi_scene_multimodal_long_seq.py · generate_topk_indices() / selected_history() / MultiHeadTargetAttention；配置：top_k=20, sim_threshold=0.3, mha_num_heads=4, att_output_dim=32</text>
+
 </svg>

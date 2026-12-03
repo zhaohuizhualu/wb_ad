@@ -5,6 +5,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeHighlight from 'rehype-highlight'
 import { getPost } from '@/lib/posts'
 import { notFound } from 'next/navigation'
+import Lightbox from '@/components/Lightbox'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,16 +44,18 @@ export default function PostPage({ params }: { params: { slug: string } }) {
         </div>
       </header>
 
-      <article className="mx-auto max-w-3xl px-6 py-8">
-        <div className="prose-blog">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            rehypePlugins={[rehypeRaw, rehypeHighlight]}
-          >
-            {post.content}
-          </ReactMarkdown>
-        </div>
-      </article>
+      <Lightbox>
+        <article className="mx-auto max-w-3xl px-6 py-8">
+          <div className="prose-blog">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              rehypePlugins={[rehypeRaw, rehypeHighlight]}
+            >
+              {post.content}
+            </ReactMarkdown>
+          </div>
+        </article>
+      </Lightbox>
     </main>
   )
 }

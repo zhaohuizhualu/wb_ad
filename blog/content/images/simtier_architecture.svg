@@ -1,130 +1,161 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1212 620" style="background:#ffffff">
-<svg width="1212" height="620" viewBox="0 0 1212 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SimTier 模块结构示意图：200 维相似度分数经有效比率、20 桶直方图统计、log 平滑与 LayerNorm，输出 21 维相似度分档特征拼入 Deep 网络">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1212 620" width="100%" role="img" aria-label="SimTier 模块结构示意图：200 维相似度分数经有效比率、20 桶直方图统计、log 平滑与 LayerNorm，输出 21 维相似度分档特征拼入 Deep 网络">
+  <style>
+    svg {
+      /* 浅色主题（与源 HTML 一致） */
+      --page:#f9f9f7;        --surface-1:#fcfcfb;
+      --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
+      --line:#c3c2b7;        --hairline:rgba(11,11,11,0.10);
+      --box-bg:#ffffff;
+      --in:#2a78d6;   --in-bg:#e8f1fc;
+      --proc:#1baf7a; --proc-bg:#e4f5ee;
+      --att:#eb6834;  --att-bg:#fdeee6;
+      --out:#4a3aa7;  --out-bg:#eceafb;
+      background: var(--page);
+      border-radius: 14px;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --page:#0d0d0d;      --surface-1:#1a1a19;
+        --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+        --line:#383835;      --hairline:rgba(255,255,255,0.10);
+        --box-bg:#232322;
+        --in:#3987e5;   --in-bg:#203042;
+        --proc:#199e70; --proc-bg:#1a342b;
+        --att:#d95926;  --att-bg:#40271b;
+        --out:#9085e9;  --out-bg:#323044;
+      }
+    }
+    text { font-family: inherit; }
+  </style>
+
+  <!-- 提取自 module_diagrams.html，自适应深浅色 -->
+
   <defs>
     <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 8 5 L 0 9 z" fill="#c3c2b7"/>
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--line)"/>
     </marker>
   </defs>
 
   <!-- 标题 -->
-  <text x="36" y="42" font-size="20" font-weight="700" fill="#0b0b0b">SimTier 模块 · 长期兴趣相似度分档统计</text>
-  <text x="36" y="64" font-size="12.5" fill="#52514e">把 200 维多模态相似度分数压缩成一小组统计特征，让 Deep 网络感知"用户长期兴趣与候选广告的整体相似程度"</text>
+  <text x="36" y="42" font-size="20" font-weight="700" fill="var(--text-primary)">SimTier 模块 · 长期兴趣相似度分档统计</text>
+  <text x="36" y="64" font-size="12.5" fill="var(--text-secondary)">把 200 维多模态相似度分数压缩成一小组统计特征，让 Deep 网络感知"用户长期兴趣与候选广告的整体相似程度"</text>
 
   <!-- 图例 -->
-  <g font-size="12" fill="#52514e">
-    <circle cx="900" cy="38" r="5" fill="#2a78d6"/><text x="911" y="42">输入</text>
-    <circle cx="966" cy="38" r="5" fill="#1baf7a"/><text x="977" y="42">统计处理</text>
-    <circle cx="1058" cy="38" r="5" fill="#4a3aa7"/><text x="1069" y="42">输出特征</text>
+  <g font-size="12" fill="var(--text-secondary)">
+    <circle cx="900" cy="38" r="5" fill="var(--in)"/><text x="911" y="42">输入</text>
+    <circle cx="966" cy="38" r="5" fill="var(--proc)"/><text x="977" y="42">统计处理</text>
+    <circle cx="1058" cy="38" r="5" fill="var(--out)"/><text x="1069" y="42">输出特征</text>
   </g>
 
   <!-- ============ 输入层 ============ -->
-  <rect x="36" y="100" width="300" height="150" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="36" y="100" width="300" height="4" rx="2" fill="#2a78d6"/>
-  <text x="54" y="128" font-size="14.5" font-weight="700" fill="#0b0b0b">多模态相似度分数</text>
-  <text x="54" y="148" font-size="12" fill="#898781">mm_simscores_long（dense 特征）</text>
+  <rect x="36" y="100" width="300" height="150" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="36" y="100" width="300" height="4" rx="2" fill="var(--in)"/>
+  <text x="54" y="128" font-size="14.5" font-weight="700" fill="var(--text-primary)">多模态相似度分数</text>
+  <text x="54" y="148" font-size="12" fill="var(--text-muted)">mm_simscores_long（dense 特征）</text>
   <!-- 分数条示意 -->
   <g>
-    <rect x="54" y="162" width="264" height="22" rx="4" fill="#e8f1fc"/>
+    <rect x="54" y="162" width="264" height="22" rx="4" fill="var(--in-bg)"/>
     <!-- 每格代表一个分数，深浅示意分数高低 -->
-    <rect x="58"  y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".85"/>
-    <rect x="72"  y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".30"/>
-    <rect x="86"  y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".60"/>
-    <rect x="100" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".15"/>
-    <rect x="114" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".75"/>
-    <rect x="128" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".45"/>
-    <rect x="142" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".90"/>
-    <rect x="156" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".20"/>
-    <rect x="170" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".55"/>
-    <rect x="184" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".70"/>
-    <rect x="198" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".35"/>
-    <rect x="212" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".80"/>
-    <rect x="226" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".25"/>
-    <rect x="240" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".65"/>
-    <rect x="254" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".50"/>
-    <rect x="268" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".88"/>
-    <rect x="282" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".18"/>
-    <rect x="296" y="166" width="10" height="14" rx="2" fill="#2a78d6" opacity=".72"/>
-    <rect x="310" y="166" width="4"  height="14" rx="2" fill="#2a78d6" opacity=".40"/>
+    <rect x="58"  y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".85"/>
+    <rect x="72"  y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".30"/>
+    <rect x="86"  y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".60"/>
+    <rect x="100" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".15"/>
+    <rect x="114" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".75"/>
+    <rect x="128" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".45"/>
+    <rect x="142" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".90"/>
+    <rect x="156" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".20"/>
+    <rect x="170" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".55"/>
+    <rect x="184" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".70"/>
+    <rect x="198" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".35"/>
+    <rect x="212" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".80"/>
+    <rect x="226" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".25"/>
+    <rect x="240" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".65"/>
+    <rect x="254" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".50"/>
+    <rect x="268" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".88"/>
+    <rect x="282" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".18"/>
+    <rect x="296" y="166" width="10" height="14" rx="2" fill="var(--in)" opacity=".72"/>
+    <rect x="310" y="166" width="4"  height="14" rx="2" fill="var(--in)" opacity=".40"/>
   </g>
-  <text x="54" y="208" font-size="11.5" fill="#898781">200 个分数，按历史行为位置排列（-1 表示缺失）</text>
-  <text x="54" y="228" font-size="11.5" fill="#52514e">来源：候选广告 embedding 与用户 200 条长期行为的相似度</text>
+  <text x="54" y="208" font-size="11.5" fill="var(--text-muted)">200 个分数，按历史行为位置排列（-1 表示缺失）</text>
+  <text x="54" y="228" font-size="11.5" fill="var(--text-secondary)">来源：候选广告 embedding 与用户 200 条长期行为的相似度</text>
 
   <!-- 两条并行处理路径箭头 -->
-  <g stroke="#c3c2b7" stroke-width="1.5" fill="none">
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
     <path d="M 336 150 C 400 150, 400 165, 450 165" marker-end="url(#arr1)"/>
     <path d="M 336 195 C 400 195, 400 330, 450 330" marker-end="url(#arr1)"/>
   </g>
 
   <!-- ============ 路径 A: 有效比率 ============ -->
-  <rect x="456" y="122" width="260" height="86" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="456" y="122" width="260" height="4" rx="2" fill="#1baf7a"/>
-  <text x="474" y="150" font-size="14" font-weight="700" fill="#0b0b0b">有效行为比率</text>
-  <text x="474" y="172" font-size="12" fill="#52514e">score ≥ -1 的位置占比</text>
-  <text x="474" y="192" font-size="11.5" fill="#898781">衡量长期序列的覆盖度（1 维）</text>
+  <rect x="456" y="122" width="260" height="86" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="456" y="122" width="260" height="4" rx="2" fill="var(--proc)"/>
+  <text x="474" y="150" font-size="14" font-weight="700" fill="var(--text-primary)">有效行为比率</text>
+  <text x="474" y="172" font-size="12" fill="var(--text-secondary)">score ≥ -1 的位置占比</text>
+  <text x="474" y="192" font-size="11.5" fill="var(--text-muted)">衡量长期序列的覆盖度（1 维）</text>
 
   <!-- ============ 路径 B: 分桶直方图 ============ -->
-  <rect x="456" y="270" width="260" height="200" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="456" y="270" width="260" height="4" rx="2" fill="#1baf7a"/>
-  <text x="474" y="298" font-size="14" font-weight="700" fill="#0b0b0b">20 桶相似度直方图</text>
-  <text x="474" y="318" font-size="11.5" fill="#898781">桶边界 [-1, 0.05, 0.10, … 0.95]，逐位置落桶计数</text>
+  <rect x="456" y="270" width="260" height="200" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="456" y="270" width="260" height="4" rx="2" fill="var(--proc)"/>
+  <text x="474" y="298" font-size="14" font-weight="700" fill="var(--text-primary)">20 桶相似度直方图</text>
+  <text x="474" y="318" font-size="11.5" fill="var(--text-muted)">桶边界 [-1, 0.05, 0.10, … 0.95]，逐位置落桶计数</text>
   <!-- 直方图示意 -->
   <g>
-    <line x1="474" y1="440" x2="700" y2="440" stroke="#c3c2b7" stroke-width="1"/>
-    <rect x="482" y="404" width="8" height="36" rx="2" fill="#1baf7a" opacity=".55"/>
-    <rect x="496" y="388" width="8" height="52" rx="2" fill="#1baf7a" opacity=".62"/>
-    <rect x="510" y="372" width="8" height="68" rx="2" fill="#1baf7a" opacity=".70"/>
-    <rect x="524" y="400" width="8" height="40" rx="2" fill="#1baf7a" opacity=".55"/>
-    <rect x="538" y="356" width="8" height="84" rx="2" fill="#1baf7a" opacity=".78"/>
-    <rect x="552" y="340" width="8" height="100" rx="2" fill="#1baf7a" opacity=".85"/>
-    <rect x="566" y="372" width="8" height="68" rx="2" fill="#1baf7a" opacity=".70"/>
-    <rect x="580" y="392" width="8" height="48" rx="2" fill="#1baf7a" opacity=".60"/>
-    <rect x="594" y="344" width="8" height="96" rx="2" fill="#1baf7a" opacity=".82"/>
-    <rect x="608" y="364" width="8" height="76" rx="2" fill="#1baf7a" opacity=".74"/>
-    <rect x="622" y="380" width="8" height="60" rx="2" fill="#1baf7a" opacity=".66"/>
-    <rect x="636" y="396" width="8" height="44" rx="2" fill="#1baf7a" opacity=".58"/>
-    <rect x="650" y="408" width="8" height="32" rx="2" fill="#1baf7a" opacity=".52"/>
-    <rect x="664" y="416" width="8" height="24" rx="2" fill="#1baf7a" opacity=".48"/>
-    <rect x="678" y="424" width="8" height="16" rx="2" fill="#1baf7a" opacity=".44"/>
+    <line x1="474" y1="440" x2="700" y2="440" stroke="var(--line)" stroke-width="1"/>
+    <rect x="482" y="404" width="8" height="36" rx="2" fill="var(--proc)" opacity=".55"/>
+    <rect x="496" y="388" width="8" height="52" rx="2" fill="var(--proc)" opacity=".62"/>
+    <rect x="510" y="372" width="8" height="68" rx="2" fill="var(--proc)" opacity=".70"/>
+    <rect x="524" y="400" width="8" height="40" rx="2" fill="var(--proc)" opacity=".55"/>
+    <rect x="538" y="356" width="8" height="84" rx="2" fill="var(--proc)" opacity=".78"/>
+    <rect x="552" y="340" width="8" height="100" rx="2" fill="var(--proc)" opacity=".85"/>
+    <rect x="566" y="372" width="8" height="68" rx="2" fill="var(--proc)" opacity=".70"/>
+    <rect x="580" y="392" width="8" height="48" rx="2" fill="var(--proc)" opacity=".60"/>
+    <rect x="594" y="344" width="8" height="96" rx="2" fill="var(--proc)" opacity=".82"/>
+    <rect x="608" y="364" width="8" height="76" rx="2" fill="var(--proc)" opacity=".74"/>
+    <rect x="622" y="380" width="8" height="60" rx="2" fill="var(--proc)" opacity=".66"/>
+    <rect x="636" y="396" width="8" height="44" rx="2" fill="var(--proc)" opacity=".58"/>
+    <rect x="650" y="408" width="8" height="32" rx="2" fill="var(--proc)" opacity=".52"/>
+    <rect x="664" y="416" width="8" height="24" rx="2" fill="var(--proc)" opacity=".48"/>
+    <rect x="678" y="424" width="8" height="16" rx="2" fill="var(--proc)" opacity=".44"/>
   </g>
-  <text x="474" y="460" font-size="11" fill="#898781">桶序 = 相似度从低到高；高度 = 落在该档的历史行为条数</text>
+  <text x="474" y="460" font-size="11" fill="var(--text-muted)">桶序 = 相似度从低到高；高度 = 落在该档的历史行为条数</text>
 
   <!-- 直方图 → 平滑/归一化 -->
-  <line x1="716" y1="370" x2="766" y2="370" stroke="#c3c2b7" stroke-width="1.5" marker-end="url(#arr1)"/>
+  <line x1="716" y1="370" x2="766" y2="370" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr1)"/>
 
   <!-- ============ log 平滑 + LayerNorm ============ -->
-  <rect x="772" y="290" width="200" height="160" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="772" y="290" width="200" height="4" rx="2" fill="#1baf7a"/>
-  <text x="790" y="318" font-size="14" font-weight="700" fill="#0b0b0b">平滑与归一化</text>
-  <text x="790" y="342" font-size="12" fill="#52514e">① log(1 + count)</text>
-  <text x="790" y="360" font-size="11.5" fill="#898781">   压缩长尾，少数高相似行为不淹没信号</text>
-  <text x="790" y="384" font-size="12" fill="#52514e">② LayerNorm（20 维）</text>
-  <text x="790" y="402" font-size="11.5" fill="#898781">   跨样本可比，训练稳定</text>
-  <text x="790" y="430" font-size="11.5" fill="#52514e">两步均可用开关独立关闭</text>
+  <rect x="772" y="290" width="200" height="160" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="772" y="290" width="200" height="4" rx="2" fill="var(--proc)"/>
+  <text x="790" y="318" font-size="14" font-weight="700" fill="var(--text-primary)">平滑与归一化</text>
+  <text x="790" y="342" font-size="12" fill="var(--text-secondary)">① log(1 + count)</text>
+  <text x="790" y="360" font-size="11.5" fill="var(--text-muted)">   压缩长尾，少数高相似行为不淹没信号</text>
+  <text x="790" y="384" font-size="12" fill="var(--text-secondary)">② LayerNorm（20 维）</text>
+  <text x="790" y="402" font-size="11.5" fill="var(--text-muted)">   跨样本可比，训练稳定</text>
+  <text x="790" y="430" font-size="11.5" fill="var(--text-secondary)">两步均可用开关独立关闭</text>
 
   <!-- 输出箭头 -->
-  <g stroke="#c3c2b7" stroke-width="1.5" fill="none">
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
     <path d="M 972 165 C 1010 165, 1010 240, 1030 240" marker-end="url(#arr1)"/>
     <path d="M 972 370 C 1010 370, 1010 300, 1030 300" marker-end="url(#arr1)"/>
   </g>
 
   <!-- ============ 输出 ============ -->
-  <rect x="1036" y="212" width="140" height="128" rx="10" fill="#ffffff" stroke="rgba(11,11,11,0.10)"/>
-  <rect x="1036" y="212" width="140" height="4" rx="2" fill="#4a3aa7"/>
-  <text x="1054" y="240" font-size="13.5" font-weight="700" fill="#0b0b0b">SimTier 特征</text>
-  <text x="1054" y="262" font-size="12" fill="#52514e">有效比率 1 维</text>
-  <text x="1054" y="280" font-size="12" fill="#52514e">直方图 20 维</text>
-  <text x="1054" y="302" font-size="12" font-weight="600" fill="#0b0b0b">共 21 维</text>
-  <text x="1054" y="324" font-size="11" fill="#898781">拼接进 Deep 输入</text>
+  <rect x="1036" y="212" width="140" height="128" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <rect x="1036" y="212" width="140" height="4" rx="2" fill="var(--out)"/>
+  <text x="1054" y="240" font-size="13.5" font-weight="700" fill="var(--text-primary)">SimTier 特征</text>
+  <text x="1054" y="262" font-size="12" fill="var(--text-secondary)">有效比率 1 维</text>
+  <text x="1054" y="280" font-size="12" fill="var(--text-secondary)">直方图 20 维</text>
+  <text x="1054" y="302" font-size="12" font-weight="600" fill="var(--text-primary)">共 21 维</text>
+  <text x="1054" y="324" font-size="11" fill="var(--text-muted)">拼接进 Deep 输入</text>
 
   <!-- 去向箭头 -->
-  <path d="M 1106 340 L 1106 372" stroke="#c3c2b7" stroke-width="1.5" fill="none" marker-end="url(#arr1)"/>
-  <rect x="1006" y="376" width="200" height="52" rx="10" fill="#eceafb"/>
-  <text x="1106" y="398" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0b0b0b">Deep 网络输入向量</text>
-  <text x="1106" y="416" text-anchor="middle" font-size="10" fill="#52514e">Deep 特征 ⊕ SimTier 21 维</text>
+  <path d="M 1106 340 L 1106 372" stroke="var(--line)" stroke-width="1.5" fill="none" marker-end="url(#arr1)"/>
+  <rect x="1006" y="376" width="200" height="52" rx="10" fill="var(--out-bg)"/>
+  <text x="1106" y="398" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text-primary)">Deep 网络输入向量</text>
+  <text x="1106" y="416" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Deep 特征 ⊕ SimTier 21 维</text>
 
   <!-- 脚注 -->
-  <text x="36" y="530" font-size="11.5" fill="#898781">设计动机：200 维原始分数直接拼入 Deep 维度过高且无序；SimTier 把"兴趣分布形状"（多少行为高相似 / 低相似 / 缺失）压成 21 维稳定统计量，</text>
-  <text x="36" y="550" font-size="11.5" fill="#898781">与 GSU→ESU 的"取 Top-K 精读"互补——SimTier 看整体分布，GSU→ESU 看最相似的少量行为细节。</text>
-  <text x="36" y="580" font-size="11.5" fill="#898781">代码：multi_scene_multimodal_long_seq.py · simtier_features() / sim_bins buffer；配置：use_simtier_long_smooth / use_simtier_long_norm</text>
-</svg>
+  <text x="36" y="530" font-size="11.5" fill="var(--text-muted)">设计动机：200 维原始分数直接拼入 Deep 维度过高且无序；SimTier 把"兴趣分布形状"（多少行为高相似 / 低相似 / 缺失）压成 21 维稳定统计量，</text>
+  <text x="36" y="550" font-size="11.5" fill="var(--text-muted)">与 GSU→ESU 的"取 Top-K 精读"互补——SimTier 看整体分布，GSU→ESU 看最相似的少量行为细节。</text>
+  <text x="36" y="580" font-size="11.5" fill="var(--text-muted)">代码：multi_scene_multimodal_long_seq.py · simtier_features() / sim_bins buffer；配置：use_simtier_long_smooth / use_simtier_long_norm</text>
+
 </svg>
