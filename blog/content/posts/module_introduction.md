@@ -1,9 +1,19 @@
+---
+title: SimTier 与 GSU→ESU 序列模块解析：多模态相似度的两种用法
+date: 2026-12-03
+excerpt: 拆解 star_multimodal_long_seq 模型中两个长序列模块的完整设计——SimTier 把 200 维多模态相似度分数压缩成 21 维分布统计，GSU→ESU 用相似度粗筛 Top-20 行为再做目标多头注意力精读，两路互补表征共同拼入 Deep 输入。含结构图、代码行号与配置速查。
+tags:
+  - 推荐系统
+  - 计算广告
+  - 深度学习
+  - 长序列建模
+---
+
 # SimTier 与 GSU→ESU 序列模块 介绍文档
 
 > 项目：`cpl_mix_multi`（model_id: d_m_23420，模型 star_multimodal_long_seq）
 > 代码：`model_train/deeprank/models/multi_scene_multimodal_long_seq.py`
 > 配置：`workspace/cpl_mix_multi/conf/model.yaml`
-> 配图：`module_diagrams.html`（浏览器打开，自适应深浅色，可截图插入 PPT）
 
 ---
 
@@ -25,6 +35,8 @@
 ---
 
 ## 1. SimTier 模块（相似度分档统计）
+
+![SimTier 模块结构](/blog/images/simtier_architecture.svg)
 
 ### 1.1 一句话概括
 
@@ -75,6 +87,8 @@ simtier = concat(valid_ratio, histogram)   # [B, 21]
 ---
 
 ## 2. GSU → ESU 序列模块（长期行为目标注意力）
+
+![GSU→ESU 模块结构](/blog/images/gsu_esu_architecture.svg)
 
 ### 2.1 一句话概括
 
@@ -163,7 +177,7 @@ mm_simscores_long ──┬──> SimTier（统计 21 维）──┘
 三条行为序列（用户ID/时间差/行为类型，各 200 长）
 ```
 
-（整体结构详图见 `model_architecture.html`）
+（整体结构详图见模块源文档 `module_diagrams.html`）
 
 ## 4. 配置速查（model.yaml）
 
