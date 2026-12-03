@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PEPNet-STAR 转化预估模型 · 结构示意</title>
+<style>
+  html { margin:0; padding:0; }
+  body {
+    margin:0; padding:32px 0;
+    background:#f9f9f7;
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    display:flex; justify-content:center;
+  }
+  .viz-root {
+    color-scheme: light;
+    --page:#f9f9f7;        --surface-1:#fcfcfb;
+    --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
+    --line:#c3c2b7;        --hairline:rgba(11,11,11,0.10);
+    --box-bg:#ffffff;
+    --user:#2a78d6;  --user-bg:#e8f1fc;
+    --ad:#eb6834;    --ad-bg:#fdeee6;
+    --ctx:#1baf7a;   --ctx-bg:#e4f5ee;
+    --gate:#4a3aa7;  --gate-bg:#eceafb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page:#0d0d0d;      --surface-1:#1a1a19;
+      --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+      --line:#383835;      --hairline:rgba(255,255,255,0.10);
+      --box-bg:#232322;
+      --user:#3987e5;  --user-bg:#203042;
+      --ad:#d95926;    --ad-bg:#40271b;
+      --ctx:#199e70;   --ctx-bg:#1a342b;
+      --gate:#9085e9;  --gate-bg:#323044;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page:#0d0d0d;      --surface-1:#1a1a19;
+    --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+    --line:#383835;      --hairline:rgba(255,255,255,0.10);
+    --box-bg:#232322;
+    --user:#3987e5;  --user-bg:#203042;
+    --ad:#d95926;    --ad-bg:#40271b;
+    --ctx:#199e70;   --ctx-bg:#1a342b;
+    --gate:#9085e9;  --gate-bg:#323044;
+  }
+  body { background:var(--page); }
+  .card {
+    background:var(--surface-1);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    padding:8px 14px 12px;
+    max-width:1240px;
+  }
+  text { font-family:inherit; }
+  .chip { cursor:default; transition:opacity .12s; }
+  .catgroup:hover .chip { opacity:1; }
+  svg { display:block; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="card">
+<svg width="1212" height="912" viewBox="0 0 1212 912" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PEPNet-STAR 转化预估模型结构示意图：特征分为用户、广告、上下文三类，经共享 Embedding 后进入 Wide、FM、Deep（带 PPNet 个性化门控）三路结构，融合后输出转化概率">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--line)"/>
+    </marker>
+  </defs>
+
+  <!-- ======================= 标题 ======================= -->
+  <text x="36" y="42" font-size="21" font-weight="700" fill="var(--text-primary)">PEPNet-STAR 转化预估模型 · 结构示意</text>
+  <text x="36" y="66" font-size="13" fill="var(--text-secondary)">广告投放 CTR / CVR 预估　｜　特征侧按 用户 / 广告 / 上下文 三类组织　（结构示意，不含参数细节）</text>
+
+  <!-- 图例 -->
+  <g font-size="12.5" fill="var(--text-secondary)">
+    <circle cx="906" cy="38" r="5" fill="var(--user)"/><text x="917" y="42">用户特征</text>
+    <circle cx="996" cy="38" r="5" fill="var(--ad)"/><text x="1007" y="42">广告特征</text>
+    <circle cx="1086" cy="38" r="5" fill="var(--ctx)"/><text x="1097" y="42">上下文特征</text>
+  </g>
+
+  <!-- ======================= 特征输入层 ======================= -->
+  <text x="36" y="106" font-size="13" font-weight="600" fill="var(--text-muted)">特征输入层</text>
+
+  <!-- 用户特征卡 -->
+  <g class="catgroup">
+    <rect x="36" y="118" width="356" height="140" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+    <rect x="36" y="118" width="356" height="4" rx="2" fill="var(--user)"/>
+    <text x="54" y="147" font-size="15" font-weight="700" fill="var(--text-primary)">用户特征</text>
+    <text x="120" y="147" font-size="12" fill="var(--text-muted)">86 个</text>
+    <!-- chips r1 -->
+    <g font-size="12" fill="var(--text-primary)">
+      <rect class="chip" x="54"  y="160" width="64" height="24" rx="6" fill="var(--user-bg)"/><text x="61"  y="176">用户UID</text>
+      <rect class="chip" x="126" y="160" width="66" height="24" rx="6" fill="var(--user-bg)"/><text x="133" y="176">人口属性</text>
+      <rect class="chip" x="200" y="160" width="66" height="24" rx="6" fill="var(--user-bg)"/><text x="207" y="176">兴趣标签</text>
+      <rect class="chip" x="274" y="160" width="66" height="24" rx="6" fill="var(--user-bg)"/><text x="281" y="176">意图标签</text>
+      <!-- chips r2 (multi-hot 序列) -->
+      <rect class="chip" x="54"  y="192" width="90" height="24" rx="6" fill="var(--user-bg)" stroke="var(--user)" stroke-opacity=".35"/><text x="61"  y="208">点击行为序列</text>
+      <rect class="chip" x="152" y="192" width="90" height="24" rx="6" fill="var(--user-bg)" stroke="var(--user)" stroke-opacity=".35"/><text x="159" y="208">转化行为序列</text>
+      <rect class="chip" x="250" y="192" width="66" height="24" rx="6" fill="var(--user-bg)"/><text x="257" y="208">人群定向</text>
+    </g>
+    <text x="54" y="240" font-size="11" fill="var(--text-muted)">画像 / 长短期行为序列（7/30/90/180d）/ 频控统计</text>
+  </g>
+
+  <!-- 广告特征卡 -->
+  <g class="catgroup">
+    <rect x="428" y="118" width="356" height="140" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+    <rect x="428" y="118" width="356" height="4" rx="2" fill="var(--ad)"/>
+    <text x="446" y="147" font-size="15" font-weight="700" fill="var(--text-primary)">广告特征</text>
+    <text x="517" y="147" font-size="12" fill="var(--text-muted)">114 个（含行业 / 物料统计）</text>
+    <g font-size="12" fill="var(--text-primary)">
+      <rect class="chip" x="446" y="160" width="58" height="24" rx="6" fill="var(--ad-bg)"/><text x="453" y="176">广告ID</text>
+      <rect class="chip" x="512" y="160" width="74" height="24" rx="6" fill="var(--ad-bg)"/><text x="519" y="176">计划/创意</text>
+      <rect class="chip" x="594" y="160" width="66" height="24" rx="6" fill="var(--ad-bg)"/><text x="601" y="176">行业类目</text>
+      <rect class="chip" x="668" y="160" width="66" height="24" rx="6" fill="var(--ad-bg)"/><text x="675" y="176">素材文本</text>
+      <rect class="chip" x="446" y="192" width="82" height="24" rx="6" fill="var(--ad-bg)"/><text x="453" y="208">APP/小程序</text>
+      <rect class="chip" x="536" y="192" width="72" height="24" rx="6" fill="var(--ad-bg)"/><text x="543" y="208">SKU/商品</text>
+      <rect class="chip" x="616" y="192" width="66" height="24" rx="6" fill="var(--ad-bg)"/><text x="623" y="208">广告标签</text>
+      <rect class="chip" x="690" y="192" width="66" height="24" rx="6" fill="var(--ad-bg)"/><text x="697" y="208">广告统计</text>
+    </g>
+    <text x="446" y="240" font-size="11" fill="var(--text-muted)">广告主 / 创意 / 行业 / 商品 / 标签 / 点击转化统计</text>
+  </g>
+
+  <!-- 上下文特征卡 -->
+  <g class="catgroup">
+    <rect x="820" y="118" width="356" height="140" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+    <rect x="820" y="118" width="356" height="4" rx="2" fill="var(--ctx)"/>
+    <text x="838" y="147" font-size="15" font-weight="700" fill="var(--text-primary)">上下文特征</text>
+    <text x="921" y="147" font-size="12" fill="var(--text-muted)">15 个</text>
+    <g font-size="12" fill="var(--text-primary)">
+      <rect class="chip" x="838" y="160" width="72" height="24" rx="6" fill="var(--ctx-bg)"/><text x="845" y="176">场景PSID</text>
+      <rect class="chip" x="918" y="160" width="66" height="24" rx="6" fill="var(--ctx-bg)"/><text x="925" y="176">时间轮次</text>
+      <rect class="chip" x="992" y="160" width="66" height="24" rx="6" fill="var(--ctx-bg)"/><text x="999" y="176">网络类型</text>
+      <rect class="chip" x="838" y="192" width="66" height="24" rx="6" fill="var(--ctx-bg)"/><text x="845" y="208">召回来源</text>
+      <rect class="chip" x="912" y="192" width="66" height="24" rx="6" fill="var(--ctx-bg)"/><text x="919" y="208">流量位置</text>
+    </g>
+    <text x="838" y="240" font-size="11" fill="var(--text-muted)">请求场景 / 曝光时段 / 网络与设备环境 / 刷次坑位</text>
+  </g>
+
+  <!-- 特征规模说明 -->
+  <text x="36" y="286" font-size="12" fill="var(--text-secondary)">共 215 个特征槽位：186 个 one-hot 单值特征 ＋ 29 个 multi-hot 行为序列特征（带边框色块，分段池化后进入模型）</text>
+
+  <!-- 卡片 → Embedding 箭头 -->
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
+    <line x1="214"  y1="258" x2="214"  y2="306" marker-end="url(#arr)"/>
+    <line x1="606"  y1="258" x2="606"  y2="306" marker-end="url(#arr)"/>
+    <line x1="998"  y1="258" x2="998"  y2="306" marker-end="url(#arr)"/>
+  </g>
+
+  <!-- ======================= Embedding 层 ======================= -->
+  <rect x="136" y="310" width="940" height="46" rx="9" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="606" y="338" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">共享特征 Embedding 查表　·　one-hot 直接查表　/　multi-hot 序列分段池化</text>
+
+  <!-- Embedding → 三路 箭头 -->
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
+    <line x1="226" y1="356" x2="226" y2="404" marker-end="url(#arr)"/>
+    <line x1="606" y1="356" x2="606" y2="404" marker-end="url(#arr)"/>
+    <line x1="986" y1="356" x2="986" y2="404" marker-end="url(#arr)"/>
+  </g>
+
+  <!-- ======================= 三路结构 ======================= -->
+  <!-- Wide -->
+  <rect x="71" y="408" width="310" height="132" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="226" y="440" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text-primary)">Wide · 线性记忆</text>
+  <text x="226" y="466" text-anchor="middle" font-size="12.5" fill="var(--text-secondary)">每个特征独立权重，直接记忆</text>
+  <text x="226" y="486" text-anchor="middle" font-size="12.5" fill="var(--text-secondary)">历史共现统计（强记忆能力）</text>
+
+  <!-- FM -->
+  <rect x="451" y="408" width="310" height="132" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="606" y="440" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text-primary)">FM · 二阶交叉</text>
+  <text x="606" y="466" text-anchor="middle" font-size="12.5" fill="var(--text-secondary)">特征两两隐向量内积，</text>
+  <text x="606" y="486" text-anchor="middle" font-size="12.5" fill="var(--text-secondary)">显式建模低阶交叉</text>
+
+  <!-- Deep tower -->
+  <rect x="831" y="408" width="310" height="40" rx="8" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="986" y="433" text-anchor="middle" font-size="13.5" font-weight="600" fill="var(--text-primary)">Embedding 拼接（含稠密特征）</text>
+
+  <line x1="986" y1="448" x2="986" y2="452" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="831" y="456" width="310" height="40" rx="8" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="986" y="481" text-anchor="middle" font-size="13.5" font-weight="600" fill="var(--text-primary)">Emb-Gate · 嵌入级个性化门控</text>
+
+  <line x1="986" y1="496" x2="986" y2="500" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <rect x="831" y="504" width="310" height="118" rx="8" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="986" y="528" text-anchor="middle" font-size="13.5" font-weight="600" fill="var(--text-primary)">多层感知机 MLP（4 层）</text>
+  <!-- 层 + 门控 -->
+  <g>
+    <rect x="855" y="542" width="150" height="11" rx="3" fill="var(--surface-1)" stroke="var(--line)" stroke-width="1"/>
+    <rect x="855" y="560" width="150" height="11" rx="3" fill="var(--surface-1)" stroke="var(--line)" stroke-width="1"/>
+    <rect x="855" y="578" width="150" height="11" rx="3" fill="var(--surface-1)" stroke="var(--line)" stroke-width="1"/>
+    <rect x="855" y="596" width="150" height="11" rx="3" fill="var(--surface-1)" stroke="var(--line)" stroke-width="1"/>
+    <g font-size="10.5" fill="var(--text-primary)" text-anchor="middle">
+      <rect x="1013" y="540" width="100" height="15" rx="4" fill="var(--gate-bg)"/><text x="1063" y="551">PPNet 门控</text>
+      <rect x="1013" y="558" width="100" height="15" rx="4" fill="var(--gate-bg)"/><text x="1063" y="569">PPNet 门控</text>
+      <rect x="1013" y="576" width="100" height="15" rx="4" fill="var(--gate-bg)"/><text x="1063" y="587">PPNet 门控</text>
+      <rect x="1013" y="594" width="100" height="15" rx="4" fill="var(--gate-bg)"/><text x="1063" y="605">PPNet 门控</text>
+    </g>
+  </g>
+
+  <!-- PPNet 门控信号来源 -->
+  <rect x="831" y="630" width="310" height="30" rx="8" fill="var(--gate-bg)"/>
+  <text x="986" y="649" text-anchor="middle" font-size="11.5" fill="var(--text-primary)">门控信号：用户个性化特征 Embedding → 逐层生成缩放系数</text>
+
+  <!-- 三路 → 融合 箭头 -->
+  <g stroke="var(--line)" stroke-width="1.5" fill="none">
+    <line x1="226" y1="540" x2="226" y2="678" marker-end="url(#arr)"/>
+    <line x1="606" y1="540" x2="606" y2="678" marker-end="url(#arr)"/>
+    <line x1="986" y1="660" x2="986" y2="678" marker-end="url(#arr)"/>
+  </g>
+
+  <!-- ======================= 融合层 ======================= -->
+  <rect x="136" y="682" width="940" height="46" rx="9" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="606" y="710" text-anchor="middle" font-size="14" font-weight="600" fill="var(--text-primary)">特征融合　·　Wide ⊕ FM ⊕ Deep 拼接 ＋ 末层个性化门控（PPNet Last-Layer）</text>
+
+  <!-- 融合 → 输出 -->
+  <line x1="606" y1="728" x2="606" y2="756" stroke="var(--line)" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- ======================= 输出层 ======================= -->
+  <rect x="376" y="760" width="460" height="52" rx="10" fill="var(--box-bg)" stroke="var(--hairline)"/>
+  <text x="606" y="792" text-anchor="middle" font-size="15" font-weight="700" fill="var(--text-primary)">Sigmoid → 转化概率预估（多优化目标）</text>
+
+  <!-- ======================= 脚注 ======================= -->
+  <g font-size="11.5" fill="var(--text-muted)">
+    <text x="36" y="854">训练：Sigmoid Cross-Entropy · 负采样 + logit 校正 · Adagrad · 按天滚动增量学习</text>
+    <text x="36" y="874">结构说明：STAR 共享主干（场景差异经 PSID 特征建模，本项目未启用分场景子塔）；PPNet 个性化能力贯穿嵌入门控、逐层门控与末层门控</text>
+  </g>
+</svg>
+</div>
+</div>
+</body>
+</html>

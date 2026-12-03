@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 660" font-family="'PingFang SC','Microsoft YaHei',sans-serif" role="img" aria-label="Seq2Seq Transformer 模型结构示意图">
+  <defs>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6068"/>
+    </marker>
+    <marker id="arrP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a463f2"/>
+    </marker>
+    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4269d0"/>
+    </marker>
+  </defs>
+
+  <rect width="880" height="660" fill="#ffffff"/>
+  <text x="440" y="32" text-anchor="middle" font-size="19" font-weight="700" fill="#1b1f24">Seq2Seq Transformer 模型结构（v3/v4/v5）</text>
+  <text x="440" y="54" text-anchor="middle" font-size="12" fill="#5b6068">用户历史 SID 序列 + uid → 自回归逐层解码 → beam search top-20 候选 SID</text>
+
+  <!-- ===== 输入侧 ===== -->
+  <g>
+    <rect x="28" y="110" width="150" height="62" rx="8" fill="#4269d0" fill-opacity="0.1" stroke="#4269d0" stroke-width="1.5"/>
+    <text x="103" y="136" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1b1f24">uid</text>
+    <text x="103" y="156" text-anchor="middle" font-size="10.5" fill="#5b6068">哈希 → 1M 槽位 emb 32 维</text>
+  </g>
+  <g>
+    <rect x="28" y="196" width="150" height="96" rx="8" fill="#4269d0" fill-opacity="0.1" stroke="#4269d0" stroke-width="1.5"/>
+    <text x="103" y="222" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1b1f24">历史 SID 序列</text>
+    <text x="103" y="244" text-anchor="middle" font-size="10.5" fill="#5b6068">最近 8 个 item（滑窗 8+1）</text>
+    <text x="103" y="262" text-anchor="middle" font-size="10.5" fill="#5b6068">每级码字 +level×256 偏移</text>
+    <text x="103" y="280" text-anchor="middle" font-size="10.5" fill="#4269d0">共享词表 771 · 3 级 concat→32 维</text>
+  </g>
+
+  <!-- ===== Encoder ===== -->
+  <g>
+    <rect x="235" y="130" width="170" height="230" rx="10" fill="#3ca953" fill-opacity="0.1" stroke="#3ca953" stroke-width="1.5"/>
+    <text x="320" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1b1f24">Encoder</text>
+    <text x="320" y="182" text-anchor="middle" font-size="11" fill="#5b6068">输入 [user_emb, hist_emb]</text>
+    <text x="320" y="200" text-anchor="middle" font-size="11" fill="#5b6068">序列长 1+8，加位置编码</text>
+    <rect x="253" y="216" width="134" height="34" rx="6" fill="#3ca953" fill-opacity="0.14" stroke="#3ca953" stroke-width="1"/>
+    <text x="320" y="238" text-anchor="middle" font-size="11">Self-Attention + FFN</text>
+    <text x="320" y="270" text-anchor="middle" font-size="11" fill="#5b6068">× 3 层（post-LN 残差）</text>
+    <text x="320" y="294" text-anchor="middle" font-size="10.5" fill="#5b6068">d_model=32 · 4 头 · d_ff=1024</text>
+    <text x="320" y="316" text-anchor="middle" font-size="10" fill="#3ca953">padding mask（token=256）</text>
+  </g>
+
+  <line x1="178" y1="141" x2="231" y2="180" stroke="#5b6068" stroke-width="1.5" marker-end="url(#arr2)"/>
+  <line x1="178" y1="244" x2="231" y2="250" stroke="#5b6068" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+  <!-- ===== Decoder ===== -->
+  <g>
+    <rect x="460" y="130" width="180" height="230" rx="10" fill="#a463f2" fill-opacity="0.1" stroke="#a463f2" stroke-width="1.5"/>
+    <text x="550" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1b1f24">Decoder</text>
+    <text x="550" y="182" text-anchor="middle" font-size="11" fill="#5b6068">训练：teacher forcing</text>
+    <text x="550" y="200" text-anchor="middle" font-size="11" fill="#5b6068">[BOS, SID 前缀] 因果 mask</text>
+    <rect x="478" y="216" width="144" height="34" rx="6" fill="#a463f2" fill-opacity="0.14" stroke="#a463f2" stroke-width="1"/>
+    <text x="550" y="238" text-anchor="middle" font-size="11">Self-Attn + Cross-Attn + FFN</text>
+    <text x="550" y="270" text-anchor="middle" font-size="11" fill="#5b6068">× 3 层</text>
+    <text x="550" y="294" text-anchor="middle" font-size="10.5" fill="#5b6068">输出头 32 → 256（softmax）</text>
+    <text x="550" y="316" text-anchor="middle" font-size="10" fill="#a463f2">逐层生成 3 个码字（L1→L2→L3）</text>
+  </g>
+
+  <!-- encoder → decoder cross attention -->
+  <line x1="405" y1="245" x2="456" y2="245" stroke="#5b6068" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <text x="430" y="232" text-anchor="middle" font-size="9.5" fill="#5b6068">K,V</text>
+
+  <!-- ===== Beam Search ===== -->
+  <g>
+    <rect x="692" y="130" width="160" height="230" rx="10" fill="#ff725c" fill-opacity="0.08" stroke="#ff725c" stroke-width="1.5"/>
+    <text x="772" y="158" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1b1f24">Beam Search</text>
+    <text x="772" y="182" text-anchor="middle" font-size="11" fill="#5b6068">beam = topK = 20</text>
+    <text x="772" y="204" text-anchor="middle" font-size="11" fill="#5b6068">global 模式逐步展开</text>
+    <text x="772" y="234" text-anchor="middle" font-size="10.5" fill="#ff725c" font-weight="600">valid-SID 前缀约束：</text>
+    <text x="772" y="252" text-anchor="middle" font-size="10.5" fill="#ff725c" font-weight="600">非法码字 logits → −∞</text>
+    <text x="772" y="276" text-anchor="middle" font-size="10" fill="#5b6068">（无效 SID 170 万 → 7 千）</text>
+    <text x="772" y="304" text-anchor="middle" font-size="10.5" fill="#5b6068">得分导出 topK_scores</text>
+  </g>
+
+  <line x1="640" y1="245" x2="688" y2="245" stroke="#a463f2" stroke-width="1.6" marker-end="url(#arrP)"/>
+
+  <!-- 输出 -->
+  <g>
+    <rect x="460" y="404" width="392" height="66" rx="8" fill="#4269d0" fill-opacity="0.1" stroke="#4269d0" stroke-width="1.5"/>
+    <text x="656" y="430" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1b1f24">next_sid_list（top-20 候选 SID，按 beam score 降序）</text>
+    <text x="656" y="452" text-anchor="middle" font-size="10" fill="#5b6068">落表 cpl_upfans_tsid_dssm_tb · dt={T-2}_seq2seq_vX</text>
+    <text x="656" y="466" text-anchor="middle" font-size="10" fill="#5b6068">logid=uid · prob="l1,l2,l3|l1,l2,l3|…"</text>
+  </g>
+  <path d="M 772 360 L 772 400" stroke="#5b6068" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+  <!-- ===== 训练配置面板 ===== -->
+  <g>
+    <rect x="28" y="404" width="392" height="66" rx="8" fill="#f6f7f9" stroke="#d9dce1"/>
+    <text x="44" y="428" font-size="11.5" font-weight="700" fill="#1b1f24">训练</text>
+    <text x="44" y="448" font-size="10.5" fill="#5b6068">Adam lr=1e-3 · wd=1e-4 · batch 4096 · 每日重训 1 epoch</text>
+    <text x="44" y="464" font-size="10.5" fill="#5b6068">loss：逐层 cross_entropy（semid_loss_weight=[1,1,1]）· 4×4090 GPU</text>
+  </g>
+
+  <!-- ===== 评估面板 ===== -->
+  <g>
+    <rect x="28" y="500" width="824" height="136" rx="10" fill="#f6f7f9" stroke="#d9dce1"/>
+    <text x="48" y="526" font-size="12.5" font-weight="700" fill="#1b1f24">评估指标体系（针对 beam 命中率的固有问题设计）</text>
+    <text x="48" y="552" font-size="11.5" fill="#1b1f24">Precision@K = Hit/K —— 惩罚过大的 K（K→∞ 时命中率趋近 100%，失去区分度）</text>
+    <text x="48" y="576" font-size="11.5" fill="#1b1f24">MRR —— 命中排名的倒数，反映排序质量（命中在第 1 位 vs 第 K 位不再同等对待）</text>
+    <text x="48" y="600" font-size="11.5" fill="#1b1f24">L1/L2/L3 分层 hit@K、NDCG、hierarchical_score</text>
+    <text x="48" y="624" font-size="11" fill="#5b6068">生产基线（seq2seq_v3，20260601 码本）：L1 hit@20 = 8.85%，L3 hit@20 = 0.73% —— 直接决定下游命中特征信号上限</text>
+  </g>
+
+  <!-- 样本构造示意（底部上移箭头说明） -->
+  <g font-size="10.5" fill="#5b6068">
+    <text x="103" y="330">滑窗样本：窗口 9（8 历史 + 1 label）</text>
+    <text x="103" y="348">步长 7 · 尾部优先切分 · pad=256</text>
+    <text x="103" y="366">≈ 10 亿样本/天</text>
+  </g>
+</svg>

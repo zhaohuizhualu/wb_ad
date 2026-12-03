@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 640" font-family="'PingFang SC','Microsoft YaHei',sans-serif" role="img" aria-label="RQ-VAE 模型结构示意图">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6068"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ff725c"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3ca953"/>
+    </marker>
+  </defs>
+
+  <rect width="860" height="640" fill="#ffffff"/>
+  <text x="430" y="34" text-anchor="middle" font-size="19" font-weight="700" fill="#1b1f24">RQ-VAE 模型结构（v4e / v4g 定稿版）</text>
+  <text x="430" y="56" text-anchor="middle" font-size="12" fill="#5b6068">512 维 item embedding → 4 层残差量化 → SID（4 个 codebook 索引）</text>
+
+  <!-- 输入 -->
+  <g>
+    <rect x="30" y="150" width="130" height="70" rx="8" fill="#4269d0" fill-opacity="0.1" stroke="#4269d0" stroke-width="1.5"/>
+    <text x="95" y="180" text-anchor="middle" font-size="13" font-weight="600" fill="#1b1f24">item embedding</text>
+    <text x="95" y="200" text-anchor="middle" font-size="11" fill="#5b6068">512 维 dense</text>
+  </g>
+
+  <!-- Encoder -->
+  <g>
+    <rect x="215" y="120" width="120" height="130" rx="8" fill="#3ca953" fill-opacity="0.1" stroke="#3ca953" stroke-width="1.5"/>
+    <text x="275" y="148" text-anchor="middle" font-size="13" font-weight="600" fill="#1b1f24">Encoder</text>
+    <text x="275" y="172" text-anchor="middle" font-size="11" fill="#5b6068">FC 512</text>
+    <text x="275" y="190" text-anchor="middle" font-size="11" fill="#5b6068">ReLU</text>
+    <text x="275" y="208" text-anchor="middle" font-size="11" fill="#5b6068">FC 64</text>
+    <text x="275" y="232" text-anchor="middle" font-size="10" fill="#3ca953">输出 z ∈ R^64</text>
+  </g>
+
+  <!-- 残差量化堆栈 -->
+  <g>
+    <rect x="390" y="92" width="250" height="230" rx="10" fill="none" stroke="#a463f2" stroke-width="1.2" stroke-dasharray="5 4"/>
+    <text x="515" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#a463f2">残差量化（4 层 × 256 码字）</text>
+
+    <!-- L0 -->
+    <rect x="410" y="128" width="210" height="38" rx="6" fill="#a463f2" fill-opacity="0.12" stroke="#a463f2" stroke-width="1.2"/>
+    <text x="430" y="152" font-size="11.5" font-weight="600" fill="#1b1f24">L0 量化  <tspan fill="#5b6068" font-size="10.5">余弦选码（归一化）</tspan></text>
+    <text x="640" y="152" font-size="11" font-weight="700" fill="#a463f2">ID₁</text>
+    <!-- L1 -->
+    <rect x="410" y="180" width="210" height="38" rx="6" fill="#a463f2" fill-opacity="0.12" stroke="#a463f2" stroke-width="1.2"/>
+    <text x="430" y="204" font-size="11.5" font-weight="600" fill="#1b1f24">L1 量化  <tspan fill="#5b6068" font-size="10.5">余弦选码（归一化）</tspan></text>
+    <text x="640" y="204" font-size="11" font-weight="700" fill="#a463f2">ID₂</text>
+    <!-- L2 -->
+    <rect x="410" y="232" width="210" height="38" rx="6" fill="#a463f2" fill-opacity="0.12" stroke="#a463f2" stroke-width="1.2"/>
+    <text x="430" y="256" font-size="11.5" font-weight="600" fill="#1b1f24">L2 量化  <tspan fill="#5b6068" font-size="10.5">欧氏距离</tspan></text>
+    <text x="640" y="256" font-size="11" font-weight="700" fill="#a463f2">ID₃</text>
+    <!-- L3 -->
+    <rect x="410" y="284" width="210" height="38" rx="6" fill="#a463f2" fill-opacity="0.12" stroke="#a463f2" stroke-width="1.2"/>
+    <text x="430" y="308" font-size="11.5" font-weight="600" fill="#1b1f24">L3 量化  <tspan fill="#5b6068" font-size="10.5">欧氏距离</tspan></text>
+    <text x="640" y="308" font-size="11" font-weight="700" fill="#a463f2">ID₄</text>
+  </g>
+
+  <!-- 残差流动说明（层间小箭头） -->
+  <g stroke="#a463f2" stroke-width="1.4" marker-end="url(#arr)">
+    <line x1="515" y1="166" x2="515" y2="178"/>
+    <line x1="515" y1="218" x2="515" y2="230"/>
+    <line x1="515" y1="270" x2="515" y2="282"/>
+  </g>
+  <text x="700" y="215" font-size="10.5" fill="#a463f2" text-anchor="middle">残差逐层传递</text>
+  <text x="700" y="230" font-size="10.5" fill="#a463f2" text-anchor="middle">rₗ = rₗ₋₁ − qₗ</text>
+
+  <!-- 直通 ST 路径（量化向量 sum → decoder） -->
+  <path d="M 515 330 L 515 366" stroke="#3ca953" stroke-width="1.6" fill="none" marker-end="url(#arrG)"/>
+  <text x="532" y="352" font-size="10.5" fill="#3ca953">ST 直通：Σ qₗ（sum 合并, 64 维）</text>
+
+  <!-- Decoder -->
+  <g>
+    <rect x="390" y="370" width="250" height="72" rx="8" fill="#3ca953" fill-opacity="0.1" stroke="#3ca953" stroke-width="1.5"/>
+    <text x="515" y="398" text-anchor="middle" font-size="13" font-weight="600" fill="#1b1f24">Decoder</text>
+    <text x="515" y="418" text-anchor="middle" font-size="11" fill="#5b6068">FC 64 → 512（重构向量）</text>
+    <text x="515" y="434" text-anchor="middle" font-size="10" fill="#3ca953">重构保真 recon_cosine ≈ 0.552</text>
+  </g>
+
+  <!-- 输入 → encoder -->
+  <line x1="160" y1="185" x2="211" y2="185" stroke="#5b6068" stroke-width="1.6" marker-end="url(#arr)"/>
+  <!-- encoder → RQ -->
+  <line x1="335" y1="185" x2="386" y2="185" stroke="#5b6068" stroke-width="1.6" marker-end="url(#arr)"/>
+
+  <!-- 重构对比 -->
+  <path d="M 100 220 L 100 450 L 386 450" stroke="#5b6068" stroke-width="1.2" stroke-dasharray="4 4" fill="none" marker-end="url(#arr)"/>
+  <text x="243" y="440" font-size="10.5" fill="#5b6068">重构 vs 输入（MSE loss）</text>
+
+  <!-- SID 输出 -->
+  <path d="M 640 160 L 726 160" stroke="#a463f2" stroke-width="1.6" fill="none"/>
+  <g>
+    <rect x="730" y="130" width="104" height="60" rx="8" fill="#a463f2" fill-opacity="0.1" stroke="#a463f2" stroke-width="1.5"/>
+    <text x="782" y="155" text-anchor="middle" font-size="13" font-weight="700" fill="#a463f2">SID</text>
+    <text x="782" y="175" text-anchor="middle" font-size="10.5" fill="#5b6068">(ID₁,ID₂,ID₃,ID₄)</text>
+  </g>
+  <path d="M 640 300 L 688 300 L 688 196" stroke="#a463f2" stroke-width="1.2" fill="none" opacity="0.55"/>
+  <path d="M 640 240 L 676 240 L 676 196" stroke="#a463f2" stroke-width="1.2" fill="none" opacity="0.55"/>
+
+  <!-- Loss 面板 -->
+  <g>
+    <rect x="30" y="500" width="804" height="118" rx="10" fill="#f6f7f9" stroke="#d9dce1" stroke-width="1"/>
+    <text x="50" y="526" font-size="12.5" font-weight="700" fill="#1b1f24">损失函数（四项）</text>
+    <text x="50" y="550" font-size="11.5" fill="#1b1f24">① 重构 MSE（decoder 输出 vs 原始 embedding）</text>
+    <text x="50" y="572" font-size="11.5" fill="#1b1f24">② codebook loss ×0.25 —— 码字向 encoder 输出靠拢</text>
+    <text x="50" y="594" font-size="11.5" fill="#1b1f24">③ commitment loss ×0.01 —— encoder 输出向码字靠拢</text>
+    <text x="420" y="550" font-size="11.5" fill="#1b1f24">④ diversity loss ×0.1 —— EMA 检测死码，拉向随机输出</text>
+    <text x="420" y="572" font-size="11.5" fill="#5b6068">optimizer：Adagrad lr=0.02（Adam 会导致码本崩溃）</text>
+    <text x="420" y="594" font-size="11.5" fill="#5b6068">码本初始化：kmeans；v4e 定稿：仅 L0/L1 分层归一化选码</text>
+  </g>
+
+  <!-- 图例（组色） -->
+  <g font-size="11" fill="#5b6068">
+    <rect x="565" y="76" width="11" height="11" rx="2" fill="#4269d0" fill-opacity="0.15" stroke="#4269d0"/>
+    <text x="581" y="86">输入</text>
+    <rect x="622" y="76" width="11" height="11" rx="2" fill="#3ca953" fill-opacity="0.15" stroke="#3ca953"/>
+    <text x="638" y="86">编解码</text>
+    <rect x="690" y="76" width="11" height="11" rx="2" fill="#a463f2" fill-opacity="0.15" stroke="#a463f2"/>
+    <text x="706" y="86">量化（SID 产出）</text>
+    <rect x="800" y="76" width="11" height="11" rx="2" fill="#ff725c" fill-opacity="0.15" stroke="#ff725c"/>
+    <text x="816" y="86">损失</text>
+  </g>
+</svg>
