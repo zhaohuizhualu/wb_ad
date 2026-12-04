@@ -503,8 +503,32 @@ INDEX_SECIDS = {
 }
 
 
+# 指数的腾讯行情代码（个股走 _tencent_symbol 通用转换）
+TENCENT_INDEX_SYMBOLS = {
+    '1.000300': 'sh000300',   # 沪深300
+    '100.SPX': 'usINX',       # 标普500
+    '100.NDX': 'usNDX',       # 纳斯达克100
+}
+
+
+def _secid_to_tencent(secid: str):
+    """东财 secid -> 腾讯代码。指数走映射表，个股按市场前缀转换。"""
+    if secid in TENCENT_INDEX_SYMBOLS:
+        return TENCENT_INDEX_SYMBOLS[secid]
+    market, code = secid.split('.', 1) if '.' in secid else ('', secid)
+    if market == '1':
+        return 'sh' + code          # 沪
+    if market in ('0',):
+        return 'sz' + code          # 深/北
+    if market == '116':
+        return 'hk' + code          # 港
+    if market in ('105', '106', '107'):
+        return 'us' + code          # 美
+    return None
+
+
 def fetch_index_kline(secid: str, beg: str, end: str):
-    """取日K收盘价。push2his 的 https 偶发空响应，先试 https（带头）再试 http。"""
+    """取日K收盘价。主源东财 push2his（https/http 双协议），失败降级腾讯 ifzq。"""
     params = {
         'secid': secid,
         'fields1': 'f1,f2,f3',
@@ -529,6 +553,31 @@ def fetch_index_kline(secid: str, beg: str, end: str):
             except Exception as e:
                 logger.warning('获取K线失败 {} {}: {}', scheme, secid, e)
             time.sleep(0.5)
+
+    # ---- 兜底：腾讯历史K线 ----
+    tencent_symbol = _secid_to_tencent(secid)
+    if tencent_symbol:
+        try:
+            beg_fmt = '%s-%s-%s' % (beg[:4], beg[4:6], beg[6:8])
+            end_fmt = '%s-%s-%s' % (end[:4], end[4:6], end[6:8])
+            url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
+            params = {
+                'param': '%s,day,%s,%s,320,qfq' % (tencent_symbol, beg_fmt, end_fmt),
+            }
+            resp = requests.get(url, headers=EM_HEADERS, timeout=10)
+            data = resp.json()
+            # 结构: data -> {symbol} -> {day|qfqday: [[date, open, close, high, low, vol], ...]}
+            sym_data = (data.get('data') or {}).get(tencent_symbol) or {}
+            rows = sym_data.get('day') or sym_data.get('qfqday') or []
+            result = [
+                {'date': r[0], 'close': float(r[2])}
+                for r in rows if len(r) >= 3
+            ]
+            if result:
+                logger.info('K线使用腾讯兜底源 {} ({}条)', secid, len(result))
+                return result
+        except Exception as e:
+            logger.warning('腾讯K线 {} 获取失败: {}', secid, e)
     return []
 
 
