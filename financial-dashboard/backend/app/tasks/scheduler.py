@@ -177,6 +177,23 @@ def update_financial_data():
     logger.info("全部公司财务数据更新完成")
 
 
+def warm_ytd_cache():
+    """预热 YTD 对比缓存（指数K线抓取慢，放后台线程避免阻塞启动/请求）。"""
+    import threading
+
+    def _warm():
+        try:
+            from app.api.valuation import portfolio_ytd_compare
+            result = portfolio_ytd_compare()
+            ok = sum(1 for v in result.get('indexes', {}).values() if v is not None)
+            logger.info("YTD 缓存预热完成：指数 {}/3", ok)
+        except Exception as e:
+            logger.warning("YTD 缓存预热失败: {}", e)
+
+    t = threading.Thread(target=_warm, daemon=True)
+    t.start()
+
+
 def start_scheduler():
     scheduler.add_job(
         update_financial_data,
@@ -184,6 +201,15 @@ def start_scheduler():
         id="daily_financial_update",
         replace_existing=True
     )
+    # 每天收盘后刷新 YTD 缓存（指数当前点位变了）
+    scheduler.add_job(
+        warm_ytd_cache,
+        CronTrigger(hour=16, minute=10),
+        id="daily_ytd_warmup",
+        replace_existing=True,
+    )
     scheduler.start()
     logger.info("定时任务已启动，每日 {:02d}:{:02d} 更新数据", settings.UPDATE_HOUR, settings.UPDATE_MINUTE)
+    # 启动时立即预热 YTD 缓存（后台线程，不阻塞）
+    warm_ytd_cache()
     update_financial_data()

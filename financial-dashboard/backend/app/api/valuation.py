@@ -3,6 +3,7 @@ from sqlalchemy import text
 from loguru import logger
 import requests
 import time
+import threading
 
 from app.core.database import SessionLocal, engine
 from app.models.models import Company
@@ -510,6 +511,54 @@ TENCENT_INDEX_SYMBOLS = {
     '100.NDX': 'usNDX',       # 纳斯达克100
 }
 
+# 指数年初基准内置表：{secid: {年份: 上年末收盘}}
+# 历史K线接口（腾讯ifzq/新浪美股/网易）均不稳定或风控，年初基准一年只有一个数，
+# 用实测校准值内置，跨年后由东财 K 线（通的时候）自动校准刷新。
+INDEX_YEAR_BASE = {
+    '1.000300': {2026: 4629.94},   # 沪深300 2025-12-31 收盘
+    '100.SPX': {2026: 6845.50},    # 标普500
+    '100.NDX': {2026: 23241.99},   # 纳斯达克100
+}
+
+# 个股年初基准内置表：{完整代码: {年份: 上年末收盘}}（东财K线通时自动校准刷新）
+STOCK_YEAR_BASE = {
+    '600519.SH': {2026: 1349.16},   # 贵州茅台
+    '300750.SZ': {2026: 358.95},    # 宁德时代
+    '300207.SZ': {2026: 26.06},     # 欣旺达
+    '09992.HK': {2026: 184.975},    # 泡泡玛特
+    '02228.HK': {2026: 9.46},       # 晶泰控股
+    'TSLA.O': {2026: 449.72},       # 特斯拉
+    'PDD.O': {2026: 113.39},        # 拼多多
+    'GOOGL.O': {2026: 312.35},      # 谷歌
+    'AAPL.O': {2026: 355.58},       # 苹果（未持仓，备用）
+}
+
+
+def _tencent_realtime_quote(symbol: str):
+    """腾讯实时行情 qt.gtimg.cn（稳定源）。返回 {price, name} 或 None。"""
+    import re as _re
+    try:
+        resp = requests.get(
+            'https://qt.gtimg.cn/q=%s' % symbol,
+            headers={
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'Referer': 'https://gu.qq.com/',
+            }, timeout=8)
+        text = resp.content.decode('gbk', errors='ignore')
+        m = _re.search(r'="([^"]+)"', text)
+        if not m:
+            return None
+        fields = m.group(1).split('~')
+        if len(fields) < 4:
+            return None
+        price = _num(fields[3])
+        if not price or price <= 0:
+            return None
+        return {'price': price, 'name': fields[1]}
+    except Exception as e:
+        logger.warning('腾讯实时行情 {} 失败: {}', symbol, e)
+        return None
+
 
 def _secid_to_tencent(secid: str):
     """东财 secid -> 腾讯代码。指数走映射表，个股按市场前缀转换。"""
@@ -527,8 +576,18 @@ def _secid_to_tencent(secid: str):
     return None
 
 
+# 东财 push2his 熔断器：拒连期每个标的白等 8s 太贵，连续失败 3 次后
+# 15 分钟内直接跳过东财走兜底源
+_em_circuit = {'fail': 0, 'open_until': 0}
+
+
 def fetch_index_kline(secid: str, beg: str, end: str):
-    """取日K收盘价。主源东财 push2his 快速失败，降级腾讯 ifzq（主力路径）。"""
+    """取日K收盘价。主源东财 push2his（带熔断），失败降级腾讯 ifzq。"""
+    # 熔断打开期：跳过东财
+    if time.time() < _em_circuit['open_until']:
+        logger.info('东财K线熔断中，{} 直接走腾讯', secid)
+        return _tencent_kline(secid, beg, end)
+
     params = {
         'secid': secid,
         'fields1': 'f1,f2,f3',
@@ -545,39 +604,50 @@ def fetch_index_kline(secid: str, beg: str, end: str):
         data = resp.json()
         klines = (data.get('data') or {}).get('klines') or []
         if klines:
+            _em_circuit['fail'] = 0
             return [
                 {'date': k.split(',')[0], 'close': float(k.split(',')[1])}
                 for k in klines
             ]
+        # 连接成功但无数据：不算拒连故障
+        return []
     except Exception as e:
+        _em_circuit['fail'] += 1
+        if _em_circuit['fail'] >= 3:
+            _em_circuit['open_until'] = time.time() + 15 * 60
+            logger.warning('东财K线连续失败 {} 次，熔断 15 分钟', _em_circuit['fail'])
         logger.warning('东财K线 {} 失败，转腾讯: {}', secid, e)
+        return _tencent_kline(secid, beg, end)
 
-    # ---- 兜底：腾讯历史K线（带重试） ----
+
+def _tencent_kline(secid: str, beg: str, end: str):
+    """腾讯 ifzq 历史K线（3 次重试）。注意该域名有 WAF 风控，密集调用会被封。"""
     tencent_symbol = _secid_to_tencent(secid)
-    if tencent_symbol:
-        for attempt in range(3):
-            try:
-                beg_fmt = '%s-%s-%s' % (beg[:4], beg[4:6], beg[6:8])
-                end_fmt = '%s-%s-%s' % (end[:4], end[4:6], end[6:8])
-                url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
-                params = {
-                    'param': '%s,day,%s,%s,320,qfq' % (tencent_symbol, beg_fmt, end_fmt),
-                }
-                resp = requests.get(url, headers=EM_HEADERS, timeout=10)
-                data = resp.json()
-                # 结构: data -> {symbol} -> {day|qfqday: [[date, open, close, high, low, vol], ...]}
-                sym_data = (data.get('data') or {}).get(tencent_symbol) or {}
-                rows = sym_data.get('day') or sym_data.get('qfqday') or []
-                result = [
-                    {'date': r[0], 'close': float(r[2])}
-                    for r in rows if len(r) >= 3
-                ]
-                if result:
-                    logger.info('K线使用腾讯兜底源 {} ({}条, 第{}次尝试)', secid, len(result), attempt + 1)
-                    return result
-            except Exception as e:
-                logger.warning('腾讯K线 {} 第{}次失败: {}', secid, attempt + 1, e)
-            time.sleep(0.5)
+    if not tencent_symbol:
+        return []
+    for attempt in range(3):
+        try:
+            beg_fmt = '%s-%s-%s' % (beg[:4], beg[4:6], beg[6:8])
+            end_fmt = '%s-%s-%s' % (end[:4], end[4:6], end[6:8])
+            url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
+            params = {
+                'param': '%s,day,%s,%s,320,qfq' % (tencent_symbol, beg_fmt, end_fmt),
+            }
+            resp = requests.get(url, headers=EM_HEADERS, timeout=10)
+            data = resp.json()
+            # 结构: data -> {symbol} -> {day|qfqday: [[date, open, close, high, low, vol], ...]}
+            sym_data = (data.get('data') or {}).get(tencent_symbol) or {}
+            rows = sym_data.get('day') or sym_data.get('qfqday') or []
+            result = [
+                {'date': r[0], 'close': float(r[2])}
+                for r in rows if len(r) >= 3
+            ]
+            if result:
+                logger.info('K线使用腾讯兜底源 {} ({}条, 第{}次尝试)', secid, len(result), attempt + 1)
+                return result
+        except Exception as e:
+            logger.warning('腾讯K线 {} 第{}次失败: {}', secid, attempt + 1, e)
+        time.sleep(0.5)
     return []
 
 
@@ -675,7 +745,20 @@ def _stock_year_start_price(code: str):
             result = (last_year_k[-1]['close'], last_year_k[-1]['date'])
         else:
             result = (klines[0]['close'], klines[0]['date'])
-    _kline_cache[cache_key] = (time.time(), result[0], result[1])
+    if result[0] is not None:
+        # 实时抓到 -> 刷新内存缓存与持久化
+        _kline_cache[cache_key] = (time.time(), result[0], result[1])
+        _kline_persist_set(cache_key, result[0])
+    else:
+        # 实时抓失败 -> 持久化 -> 内置基准表
+        persisted = _kline_persist_get(cache_key)
+        if persisted is not None:
+            result = (persisted, '%d-12-31' % (year - 1))
+        else:
+            builtin = STOCK_YEAR_BASE.get(full_code, {}).get(year)
+            if builtin is not None:
+                logger.info('{} 年初基准使用内置表 {}', full_code, builtin)
+                result = (builtin, '%d-12-31' % (year - 1))
     return result
 
 
@@ -686,8 +769,43 @@ def _stock_current_price(code: str):
 
 # 年初基准/指数点位缓存：{key: (timestamp, value...)}
 _kline_cache = {}
+
+
+def _kline_persist_get(key):
+    """从 SQLite 读持久化的 K 线基准值（重启后仍可用）。"""
+    try:
+        import sqlite3
+        from app.core.config import settings
+        db_path = settings.BASE_DIR / 'data' / 'db.sqlite3'
+        conn = sqlite3.connect(str(db_path))
+        cur = conn.execute(
+            'SELECT value FROM kline_cache WHERE key = ?', (key,))
+        row = cur.fetchone()
+        conn.close()
+        return float(row[0]) if row else None
+    except Exception:
+        return None
+
+
+def _kline_persist_set(key, value):
+    """写入 SQLite（静默失败，缓存库不阻塞主流程）。"""
+    try:
+        import sqlite3
+        from app.core.config import settings
+        db_path = settings.BASE_DIR / 'data' / 'db.sqlite3'
+        conn = sqlite3.connect(str(db_path))
+        conn.execute(
+            'CREATE TABLE IF NOT EXISTS kline_cache (key TEXT PRIMARY KEY, value REAL)')
+        conn.execute(
+            'INSERT OR REPLACE INTO kline_cache (key, value) VALUES (?, ?)', (key, value))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.warning('kline 缓存持久化失败 {}: {}', key, e)
 # YTD 响应级缓存：成功 30min，部分失败 5min（防抖动期反复慢查询）
 _ytd_result_cache = {'ts': 0, 'ok': False, 'data': None}
+# YTD 计算互斥锁：防止并发请求各自慢抓一遍（预热线程与请求共用）
+_ytd_lock = threading.Lock()
 
 
 @router.get('/portfolio/ytd-compare')
@@ -695,46 +813,107 @@ def portfolio_ytd_compare():
     """我的持仓 vs 三大指数的年度（YTD）收益率对比。
 
     响应级缓存：完整结果缓存30分钟；不完整结果缓存5分钟。
-    年初基准价一年不变（缓存12h）；指数当前点位缓存30分钟；
-    持仓现价直接用 portfolio 表里刷新股价时存下的值，不实时抓。
+    并发保护：单一计算锁——预热/计算进行中时，后到请求等锁
+    （拿到锁后 double-check 缓存）；等待超时则返回旧缓存。
     """
     import datetime
     this_year = datetime.date.today().year
 
-    # ---- 命中响应缓存直接返回 ----
-    cache_age = time.time() - _ytd_result_cache['ts']
-    if _ytd_result_cache['data'] is not None:
+    def _cache_hit():
+        if _ytd_result_cache['data'] is None:
+            return None
         ttl = 30 * 60 if _ytd_result_cache['ok'] else 5 * 60
-        if cache_age < ttl:
+        if time.time() - _ytd_result_cache['ts'] < ttl:
             data = dict(_ytd_result_cache['data'])
             data['cached'] = True
             return data
+        return None
+
+    # ---- 命中响应缓存直接返回 ----
+    hit = _cache_hit()
+    if hit is not None:
+        return hit
+
+    # ---- 未命中：抢锁（有人正在算就等它，最多 60s）----
+    acquired = _ytd_lock.acquire(timeout=60)
+    try:
+        if not acquired:
+            # 等锁超时：返回旧缓存或空占位
+            if _ytd_result_cache['data'] is not None:
+                data = dict(_ytd_result_cache['data'])
+                data['cached'] = True
+                data['stale'] = True
+                return data
+            return {'year': this_year, 'portfolio_ytd': None, 'indexes': {},
+                    'details': [], 'warming': True}
+        # 拿到锁：double-check 缓存（可能等待期间已被算好）
+        hit = _cache_hit()
+        if hit is not None:
+            return hit
+        return _compute_ytd(this_year)
+    finally:
+        if acquired:
+            _ytd_lock.release()
+
+
+def _compute_ytd(this_year):
+    """实际的 YTD 计算（调用方持有 _ytd_lock）。"""
+    import sqlite3
+    import datetime
 
     # ---- 指数 ----
+    # 策略：年初基准优先内置表（东财通时动态校准刷新），当前点位以腾讯实时行情为主
     indexes = {}
     for name, secid in INDEX_SECIDS.items():
         try:
-            # 上年末收盘（缓存 12h）
+            # ---- 年初基准：内存缓存 -> 内置表/持久化 -> 东财K线校准 ----
             prev_key = 'idx_prev:%s' % secid
+            prev_close = None
             cached_prev = _kline_cache.get(prev_key)
             if cached_prev and time.time() - cached_prev[0] < 12 * 3600:
                 prev_close = cached_prev[1]
             else:
-                klines_prev = fetch_index_kline(secid, '%d1201' % (this_year - 1), '%d1231' % (this_year - 1))
-                prev_close = klines_prev[-1]['close'] if klines_prev else None
-                if prev_close:
+                # 内置基准表（一年一个数，硬编码最可靠）
+                prev_close = INDEX_YEAR_BASE.get(secid, {}).get(this_year)
+                # 东财K线尝试校准（通的时候会覆盖内置值并持久化）
+                try:
+                    klines_prev = fetch_index_kline(secid, '%d1201' % (this_year - 1), '%d1231' % (this_year - 1))
+                    if klines_prev:
+                        prev_close = klines_prev[-1]['close']
+                except Exception:
+                    pass
+                if prev_close is None:
+                    prev_close = _kline_persist_get(prev_key)
+                else:
                     _kline_cache[prev_key] = (time.time(), prev_close)
+                    _kline_persist_set(prev_key, prev_close)
 
-            # 当前点位（缓存 30min）
+            # ---- 当前点位：内存缓存 -> 腾讯实时行情 -> 东财K线 ----
             cur_key = 'idx_cur:%s' % secid
+            cur = None
             cached_cur = _kline_cache.get(cur_key)
             if cached_cur and time.time() - cached_cur[0] < 30 * 60:
                 cur = cached_cur[1]
             else:
-                klines_now = fetch_index_kline(secid, '%d0101' % this_year, time.strftime('%Y%m%d'))
-                cur = klines_now[-1]['close'] if klines_now else None
-                if cur:
+                # 腾讯实时行情（稳定主源）
+                tsym = TENCENT_INDEX_SYMBOLS.get(secid)
+                if tsym:
+                    quote = _tencent_realtime_quote(tsym)
+                    if quote:
+                        cur = quote['price']
+                # 东财K线兜底（腾讯失败时）
+                if cur is None:
+                    try:
+                        klines_now = fetch_index_kline(secid, '%d0101' % this_year, time.strftime('%Y%m%d'))
+                        if klines_now:
+                            cur = klines_now[-1]['close']
+                    except Exception:
+                        pass
+                if cur is None:
+                    cur = _kline_persist_get(cur_key)
+                else:
                     _kline_cache[cur_key] = (time.time(), cur)
+                    _kline_persist_set(cur_key, cur)
 
             if prev_close and cur:
                 indexes[name] = round((cur / prev_close - 1) * 100, 2)
