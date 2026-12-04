@@ -528,7 +528,7 @@ def _secid_to_tencent(secid: str):
 
 
 def fetch_index_kline(secid: str, beg: str, end: str):
-    """取日K收盘价。主源东财 push2his（https/http 双协议），失败降级腾讯 ifzq。"""
+    """取日K收盘价。主源东财 push2his 快速失败，降级腾讯 ifzq（主力路径）。"""
     params = {
         'secid': secid,
         'fields1': 'f1,f2,f3',
@@ -538,21 +538,19 @@ def fetch_index_kline(secid: str, beg: str, end: str):
         'beg': beg,
         'end': end,
     }
-    for scheme in ('https', 'http'):
-        for _ in range(2):
-            try:
-                url = '%s://push2his.eastmoney.com/api/qt/stock/kline/get' % scheme
-                resp = requests.get(url, params=params, headers=EM_HEADERS, timeout=10)
-                data = resp.json()
-                klines = (data.get('data') or {}).get('klines') or []
-                if klines:
-                    return [
-                        {'date': k.split(',')[0], 'close': float(k.split(',')[1])}
-                        for k in klines
-                    ]
-            except Exception as e:
-                logger.warning('获取K线失败 {} {}: {}', scheme, secid, e)
-            time.sleep(0.5)
+    # 东财单次尝试（拒连时 8s 超时即走兜底，不反复重试拖慢整体）
+    try:
+        url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get'
+        resp = requests.get(url, params=params, headers=EM_HEADERS, timeout=8)
+        data = resp.json()
+        klines = (data.get('data') or {}).get('klines') or []
+        if klines:
+            return [
+                {'date': k.split(',')[0], 'close': float(k.split(',')[1])}
+                for k in klines
+            ]
+    except Exception as e:
+        logger.warning('东财K线 {} 失败，转腾讯: {}', secid, e)
 
     # ---- 兜底：腾讯历史K线（带重试） ----
     tencent_symbol = _secid_to_tencent(secid)
@@ -657,21 +655,28 @@ def get_valuation(code: str = Query(...)):
 # ======================================================================
 
 def _stock_year_start_price(code: str):
-    """个股今年第一个交易日（或去年末）收盘价，用于 YTD。"""
+    """个股今年第一个交易日（或去年末）收盘价，用于 YTD。结果缓存 12h。"""
     import datetime
     from app.api.portfolio import _auto_complete_code
     full_code = _auto_complete_code(code)
+    cache_key = 'ysp:%s' % full_code
+    cached = _kline_cache.get(cache_key)
+    if cached and time.time() - cached[0] < 12 * 3600:
+        return cached[1], cached[2]
+
     secid = _get_secid(full_code)
     year = datetime.date.today().year
     # 取去年12月最后交易日到今年1月底，去年最后一个作为年初基准
     klines = fetch_index_kline(secid, '%d1201' % (year - 1), '%d0131' % year)
-    if not klines:
-        return None, None
-    # 找去年最后一个 <= 12-31 的
-    last_year_k = [k for k in klines if k['date'].startswith(str(year - 1))]
-    if last_year_k:
-        return last_year_k[-1]['close'], last_year_k[-1]['date']
-    return klines[0]['close'], klines[0]['date']
+    result = (None, None)
+    if klines:
+        last_year_k = [k for k in klines if k['date'].startswith(str(year - 1))]
+        if last_year_k:
+            result = (last_year_k[-1]['close'], last_year_k[-1]['date'])
+        else:
+            result = (klines[0]['close'], klines[0]['date'])
+    _kline_cache[cache_key] = (time.time(), result[0], result[1])
+    return result
 
 
 def _stock_current_price(code: str):
@@ -679,22 +684,58 @@ def _stock_current_price(code: str):
     return v.get('price')
 
 
+# 年初基准/指数点位缓存：{key: (timestamp, value...)}
+_kline_cache = {}
+# YTD 响应级缓存：成功 30min，部分失败 5min（防抖动期反复慢查询）
+_ytd_result_cache = {'ts': 0, 'ok': False, 'data': None}
+
+
 @router.get('/portfolio/ytd-compare')
 def portfolio_ytd_compare():
-    """我的持仓 vs 三大指数的年度（YTD）收益率对比。"""
+    """我的持仓 vs 三大指数的年度（YTD）收益率对比。
+
+    响应级缓存：完整结果缓存30分钟；不完整结果缓存5分钟。
+    年初基准价一年不变（缓存12h）；指数当前点位缓存30分钟；
+    持仓现价直接用 portfolio 表里刷新股价时存下的值，不实时抓。
+    """
     import datetime
     this_year = datetime.date.today().year
+
+    # ---- 命中响应缓存直接返回 ----
+    cache_age = time.time() - _ytd_result_cache['ts']
+    if _ytd_result_cache['data'] is not None:
+        ttl = 30 * 60 if _ytd_result_cache['ok'] else 5 * 60
+        if cache_age < ttl:
+            data = dict(_ytd_result_cache['data'])
+            data['cached'] = True
+            return data
 
     # ---- 指数 ----
     indexes = {}
     for name, secid in INDEX_SECIDS.items():
         try:
-            # 上年末收盘
-            klines_prev = fetch_index_kline(secid, '%d1201' % (this_year - 1), '%d1231' % (this_year - 1))
-            prev_close = klines_prev[-1]['close'] if klines_prev else None
-            # 当前
-            klines_now = fetch_index_kline(secid, '%d0101' % this_year, time.strftime('%Y%m%d'))
-            cur = klines_now[-1]['close'] if klines_now else None
+            # 上年末收盘（缓存 12h）
+            prev_key = 'idx_prev:%s' % secid
+            cached_prev = _kline_cache.get(prev_key)
+            if cached_prev and time.time() - cached_prev[0] < 12 * 3600:
+                prev_close = cached_prev[1]
+            else:
+                klines_prev = fetch_index_kline(secid, '%d1201' % (this_year - 1), '%d1231' % (this_year - 1))
+                prev_close = klines_prev[-1]['close'] if klines_prev else None
+                if prev_close:
+                    _kline_cache[prev_key] = (time.time(), prev_close)
+
+            # 当前点位（缓存 30min）
+            cur_key = 'idx_cur:%s' % secid
+            cached_cur = _kline_cache.get(cur_key)
+            if cached_cur and time.time() - cached_cur[0] < 30 * 60:
+                cur = cached_cur[1]
+            else:
+                klines_now = fetch_index_kline(secid, '%d0101' % this_year, time.strftime('%Y%m%d'))
+                cur = klines_now[-1]['close'] if klines_now else None
+                if cur:
+                    _kline_cache[cur_key] = (time.time(), cur)
+
             if prev_close and cur:
                 indexes[name] = round((cur / prev_close - 1) * 100, 2)
             else:
@@ -756,13 +797,19 @@ def portfolio_ytd_compare():
 
     portfolio_ytd = round(weighted_sum / total_value, 2) if total_value > 0 else None
 
-    return {
+    result = {
         'year': this_year,
         'portfolio_ytd': portfolio_ytd,
         'indexes': indexes,
         'details': details,
         'generated_at': time.strftime('%Y-%m-%d %H:%M'),
     }
+
+    # 完整结果缓存 30min；只要有指数缺失就按 5min 缓存（下次尽快重试）
+    _ytd_result_cache['ts'] = time.time()
+    _ytd_result_cache['ok'] = all(v is not None for v in indexes.values())
+    _ytd_result_cache['data'] = result
+    return result
 
 
 def _get_exchange_rates_public():
