@@ -554,30 +554,32 @@ def fetch_index_kline(secid: str, beg: str, end: str):
                 logger.warning('获取K线失败 {} {}: {}', scheme, secid, e)
             time.sleep(0.5)
 
-    # ---- 兜底：腾讯历史K线 ----
+    # ---- 兜底：腾讯历史K线（带重试） ----
     tencent_symbol = _secid_to_tencent(secid)
     if tencent_symbol:
-        try:
-            beg_fmt = '%s-%s-%s' % (beg[:4], beg[4:6], beg[6:8])
-            end_fmt = '%s-%s-%s' % (end[:4], end[4:6], end[6:8])
-            url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
-            params = {
-                'param': '%s,day,%s,%s,320,qfq' % (tencent_symbol, beg_fmt, end_fmt),
-            }
-            resp = requests.get(url, headers=EM_HEADERS, timeout=10)
-            data = resp.json()
-            # 结构: data -> {symbol} -> {day|qfqday: [[date, open, close, high, low, vol], ...]}
-            sym_data = (data.get('data') or {}).get(tencent_symbol) or {}
-            rows = sym_data.get('day') or sym_data.get('qfqday') or []
-            result = [
-                {'date': r[0], 'close': float(r[2])}
-                for r in rows if len(r) >= 3
-            ]
-            if result:
-                logger.info('K线使用腾讯兜底源 {} ({}条)', secid, len(result))
-                return result
-        except Exception as e:
-            logger.warning('腾讯K线 {} 获取失败: {}', secid, e)
+        for attempt in range(3):
+            try:
+                beg_fmt = '%s-%s-%s' % (beg[:4], beg[4:6], beg[6:8])
+                end_fmt = '%s-%s-%s' % (end[:4], end[4:6], end[6:8])
+                url = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get'
+                params = {
+                    'param': '%s,day,%s,%s,320,qfq' % (tencent_symbol, beg_fmt, end_fmt),
+                }
+                resp = requests.get(url, headers=EM_HEADERS, timeout=10)
+                data = resp.json()
+                # 结构: data -> {symbol} -> {day|qfqday: [[date, open, close, high, low, vol], ...]}
+                sym_data = (data.get('data') or {}).get(tencent_symbol) or {}
+                rows = sym_data.get('day') or sym_data.get('qfqday') or []
+                result = [
+                    {'date': r[0], 'close': float(r[2])}
+                    for r in rows if len(r) >= 3
+                ]
+                if result:
+                    logger.info('K线使用腾讯兜底源 {} ({}条, 第{}次尝试)', secid, len(result), attempt + 1)
+                    return result
+            except Exception as e:
+                logger.warning('腾讯K线 {} 第{}次失败: {}', secid, attempt + 1, e)
+            time.sleep(0.5)
     return []
 
 
