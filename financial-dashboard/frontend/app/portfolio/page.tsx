@@ -26,6 +26,7 @@ import {
 } from '@/lib/api'
 import YtdComparePanel from '@/components/YtdComparePanel'
 import DecisionLogPanel from '@/components/DecisionLogPanel'
+import DividendPanel from '@/components/DividendPanel'
 
 const MARKET_OPTIONS = ['A股', '港股', '美股']
 
@@ -1243,6 +1244,9 @@ export default function PortfolioPage() {
             )}
           </div>
         )}
+
+        {/* ===== 股息收入（页面最下方） ===== */}
+        <DividendPanel />
       </div>
     </main>
   )
