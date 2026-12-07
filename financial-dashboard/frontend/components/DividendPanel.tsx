@@ -205,13 +205,6 @@ export default function DividendPanel() {
     byMarket[d.market].push(d)
   })
 
-  // 人民币合计
-  const totalCny = items.reduce((s, d) => s + ((d.total || 0) * getMarketRate(d.market, summary)), 0)
-  const currentYear = new Date().getFullYear()
-  const yearTotalCny = items
-    .filter((d) => d.pay_date?.startsWith(String(currentYear)))
-    .reduce((s, d) => s + ((d.total || 0) * getMarketRate(d.market, summary)), 0)
-
   const inputCls = 'w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none'
 
   return (
@@ -231,36 +224,7 @@ export default function DividendPanel() {
         </button>
       </div>
 
-      {/* 总览卡片 */}
-      {items.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
-          <div className="rounded-lg border-2 border-red-100 bg-red-50 p-4">
-            <div className="text-sm text-gray-600">累计股息（人民币）</div>
-            <div className="mt-1 text-2xl font-bold text-red-700">{fmtNum(totalCny)}</div>
-          </div>
-          <div className="rounded-lg bg-white p-4 shadow">
-            <div className="text-sm text-gray-600">{currentYear} 年股息（人民币）</div>
-            <div className="mt-1 text-2xl font-bold text-gray-900">{fmtNum(yearTotalCny)}</div>
-          </div>
-          <div className="rounded-lg bg-white p-4 shadow">
-            <div className="text-sm text-gray-600">记录数</div>
-            <div className="mt-1 text-2xl font-bold text-gray-900">
-              {items.length} 条
-              <span className="ml-2 text-sm font-normal text-gray-400">
-                (A股{byMarket['A股']?.length || 0} + 港股{byMarket['港股']?.length || 0} + 美股{byMarket['美股']?.length || 0})
-              </span>
-            </div>
-          </div>
-          <div className="rounded-lg bg-white p-4 shadow">
-            <div className="text-sm text-gray-600">股息率（年 / 当前市值）</div>
-            <div className="mt-1 text-2xl font-bold text-gray-900">
-              {summary && summary.grand_total > 0 && yearTotalCny > 0
-                ? (yearTotalCny / summary.grand_total * 100).toFixed(2) + '%'
-                : '-'}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 添加表单（合计卡片已移至页面顶部「股息」总览区） */}
 
       {/* 添加表单 */}
       {showForm && (

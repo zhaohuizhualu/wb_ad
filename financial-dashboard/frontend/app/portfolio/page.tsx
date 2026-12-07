@@ -27,6 +27,7 @@ import {
 import YtdComparePanel from '@/components/YtdComparePanel'
 import DecisionLogPanel from '@/components/DecisionLogPanel'
 import DividendPanel from '@/components/DividendPanel'
+import { getDividends, Dividend } from '@/lib/api'
 
 const MARKET_OPTIONS = ['A股', '港股', '美股']
 
@@ -614,6 +615,9 @@ export default function PortfolioPage() {
   const [closedStocks, setClosedStocks] = useState<ClosedStock[]>([])
   const [closedOptions, setClosedOptions] = useState<ClosedOption[]>([])
 
+  // 股息数据（顶部合计展示；明细由 DividendPanel 自行加载）
+  const [dividends, setDividends] = useState<Dividend[]>([])
+
   // 添加表单
   const [showAddForm, setShowAddForm] = useState(false)
   const [newCode, setNewCode] = useState('')
@@ -644,16 +648,18 @@ export default function PortfolioPage() {
     setLoading(true)
     setError('')
     try {
-      const [sum, list, cs, co] = await Promise.all([
+      const [sum, list, cs, co, dv] = await Promise.all([
         getPortfolioSummary().catch(() => null),
         getPortfolio().catch(() => []),
         getClosedStocks().catch(() => []),
         getClosedOptions().catch(() => []),
+        getDividends().catch(() => []),
       ])
       setSummary(sum)
       setItems(list)
       setClosedStocks(cs)
       setClosedOptions(co)
+      setDividends(dv)
     } catch (err) {
       console.error('加载数据失败:', err)
       setError('数据加载失败')
@@ -858,6 +864,24 @@ export default function PortfolioPage() {
     closedOptions.reduce((s, i) => s + (i.net_premium || 0) * getMarketRate(i.market, summary), 0)
   const closedTotalProfitRate = closedTotalCost > 0 ? (closedTotalProfit / closedTotalCost * 100) : null
 
+  // 股息合计（各市场按汇率折算人民币后加总）
+  const dividendRate = (market: string) => {
+    if (!summary?.exchange_rates) return 1.0
+    if (market === '港股') return summary.exchange_rates.HKD_CNY || 1.0
+    if (market === '美股') return summary.exchange_rates.USD_CNY || 1.0
+    return 1.0
+  }
+  const dividendTotalCny = dividends.reduce((s, d) => s + ((d.total || 0) * dividendRate(d.market)), 0)
+  const currentYear = new Date().getFullYear()
+  const dividendYearCny = dividends
+    .filter((d) => d.pay_date?.startsWith(String(currentYear)))
+    .reduce((s, d) => s + ((d.total || 0) * dividendRate(d.market)), 0)
+  // 股息率 = 当年股息 / 当前总市值
+  const dividendYield =
+    summary && summary.grand_total > 0 && dividendYearCny > 0
+      ? (dividendYearCny / summary.grand_total * 100)
+      : null
+
   const handleDeleteClosedStock = async (id: number) => {
     if (!confirm('确定删除这条已清仓股票记录？')) return
     try { await deleteClosedStock(id); await loadData() } catch { setError('删除失败') }
@@ -966,6 +990,40 @@ export default function PortfolioPage() {
                 {closedStocks.length + closedOptions.length} 条
                 <span className="ml-2 text-sm font-normal text-gray-400">
                   (股票{closedStocks.length} + 期权{closedOptions.length})
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ===== 股息部分总览 ===== */}
+        <div className="mb-6">
+          <h2 className="mb-3 text-lg font-bold text-gray-800">股息</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <div className="rounded-lg bg-white p-5 shadow">
+              <div className="text-sm text-gray-500">累计股息（人民币）</div>
+              <div className="mt-1 text-2xl font-bold text-red-700">
+                {dividends.length > 0 ? formatCurrency(round2(dividendTotalCny)) : '-'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-white p-5 shadow">
+              <div className="text-sm text-gray-500">{currentYear} 年股息（人民币）</div>
+              <div className="mt-1 text-2xl font-bold text-red-700">
+                {dividends.length > 0 ? formatCurrency(round2(dividendYearCny)) : '-'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-white p-5 shadow">
+              <div className="text-sm text-gray-500">股息率（年股息 ÷ 当前市值）</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">
+                {dividendYield !== null ? formatNumber(dividendYield, 2) + '%' : '-'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-white p-5 shadow">
+              <div className="text-sm text-gray-500">记录数</div>
+              <div className="mt-1 text-2xl font-bold text-gray-900">
+                {dividends.length} 条
+                <span className="ml-2 text-sm font-normal text-gray-400">
+                  (A股{dividends.filter(d => d.market === 'A股').length} + 港股{dividends.filter(d => d.market === '港股').length} + 美股{dividends.filter(d => d.market === '美股').length})
                 </span>
               </div>
             </div>
