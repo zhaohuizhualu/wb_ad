@@ -37,8 +37,8 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer())
     fs.writeFileSync(path.join(IMAGES_DIR, filename), buffer)
 
-    // Next.js 经 basePath=/blog 部署，静态目录 public/images -> /blog/images/...
-    return NextResponse.json({ url: `/blog/images/${filename}` })
+    // 经动态路由 /api/images 返回（public/ 静态服务读不到构建后新上传的文件）
+    return NextResponse.json({ url: `/blog/api/images/${filename}` })
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 })
   }
