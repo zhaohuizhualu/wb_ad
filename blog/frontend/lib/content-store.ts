@@ -45,15 +45,22 @@ export function listPosts() {
 }
 
 export function readPost(slug: string) {
-  // 防目录穿越
-  if (!/^[a-zA-Z0-9一-龥_-]+$/.test(slug)) return null
-  const filepath = path.join(POSTS_DIR, `${slug}.md`)
+  // 中文 slug 从 URL 过来是编码形式，统一解码
+  let decoded = slug
+  try {
+    decoded = decodeURIComponent(slug)
+  } catch {
+    // 已是明文，原样使用
+  }
+  // 防目录穿越（解码后校验）
+  if (!/^[a-zA-Z0-9一-龥_-]+$/.test(decoded)) return null
+  const filepath = path.join(POSTS_DIR, `${decoded}.md`)
   if (!fs.existsSync(filepath)) return null
   const raw = fs.readFileSync(filepath, 'utf-8')
   const { data, content } = matter(raw)
   return {
-    slug,
-    title: String(data.title || slug),
+    slug: decoded,
+    title: String(data.title || decoded),
     date: stringifyDate(data.date),
     excerpt: String(data.excerpt || ''),
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],

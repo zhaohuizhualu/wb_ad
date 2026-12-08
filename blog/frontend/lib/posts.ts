@@ -52,14 +52,22 @@ export function getAllPosts(): PostMeta[] {
 }
 
 export function getPost(slug: string): Post | null {
-  const filepath = path.join(POSTS_DIR, `${slug}.md`)
+  // Next.js 的 params.slug 对中文是 URL 编码形式（%E5%BE%AE...），
+  // 文件名是解码后的中文——这里统一解码后再拼路径
+  let decoded = slug
+  try {
+    decoded = decodeURIComponent(slug)
+  } catch {
+    // 已是明文或非法编码，原样使用
+  }
+  const filepath = path.join(POSTS_DIR, `${decoded}.md`)
   try {
     if (!fs.existsSync(filepath)) return null
     const raw = fs.readFileSync(filepath, 'utf-8')
     const { data, content } = matter(raw)
     return {
-      slug,
-      title: String(data.title || slug),
+      slug: decoded,
+      title: String(data.title || decoded),
       date: stringifyDate(data.date),
       excerpt: String(data.excerpt || ''),
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
