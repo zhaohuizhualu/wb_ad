@@ -28,6 +28,7 @@ function PostEditorInner() {
   const [error, setError] = useState('')
 
   const [title, setTitle] = useState('')
+  const [fileName, setFileName] = useState('')  // 文件名（英文数字下划线连字符），决定 URL
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
   const [excerpt, setExcerpt] = useState('')
   const [tags, setTags] = useState('')
@@ -44,6 +45,7 @@ function PostEditorInner() {
       .then((r) => (r.ok ? r.json() : Promise.reject('文章不存在')))
       .then((p: PostData) => {
         setTitle(p.title)
+        setFileName(p.slug || '')
         setDate(p.date || new Date().toISOString().slice(0, 10))
         setExcerpt(p.excerpt || '')
         setTags((p.tags || []).join(', '))
@@ -127,7 +129,14 @@ function PostEditorInner() {
     setError('')
     setMsg('')
     try {
-      const payload = {
+      const name = fileName.trim()
+      if (!name) {
+        throw new Error('请填写文件名称（英文/数字/下划线/连字符）')
+      }
+      if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+        throw new Error('文件名称只能包含英文、数字、下划线和连字符')
+      }
+      const payload: Record<string, unknown> = {
         title: title.trim(),
         date,
         excerpt: excerpt.trim(),
@@ -138,12 +147,12 @@ function PostEditorInner() {
         ? await fetch(`/blog/api/posts/${encodeURIComponent(slug)}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({ ...payload, newSlug: name }),
           })
         : await fetch('/blog/api/posts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({ ...payload, slug: name }),
           })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '保存失败')
@@ -228,6 +237,25 @@ function PostEditorInner() {
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />
           </div>
           <div>
+            <label className="mb-1 block text-xs font-medium text-gray-500">
+              文件名称 <span className="font-normal text-gray-400">.md（决定 URL，仅英文/数字/_/-）</span>
+            </label>
+            <div className="flex items-center">
+              <input value={fileName} onChange={(e) => setFileName(e.target.value.replace(/\s+/g, '_'))}
+                placeholder="weibo_summary"
+                className={`w-full rounded border px-3 py-2 text-sm focus:outline-none font-mono ${
+                  fileName && !/^[a-zA-Z0-9_-]+$/.test(fileName)
+                    ? 'border-red-400 focus:border-red-500'
+                    : 'border-gray-300 focus:border-blue-500'
+                }`} />
+            </div>
+            {fileName && (
+              <p className={`mt-1 text-xs ${/^[a-zA-Z0-9_-]+$/.test(fileName) ? 'text-gray-400' : 'text-red-500'}`}>
+                URL: /blog/post/{fileName}
+              </p>
+            )}
+          </div>
+          <div>
             <label className="mb-1 block text-xs font-medium text-gray-500">日期</label>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />
@@ -237,7 +265,7 @@ function PostEditorInner() {
             <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="推荐系统, 计算广告"
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />
           </div>
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
             <label className="mb-1 block text-xs font-medium text-gray-500">摘要（列表页展示）</label>
             <input value={excerpt} onChange={(e) => setExcerpt(e.target.value)}
               className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />

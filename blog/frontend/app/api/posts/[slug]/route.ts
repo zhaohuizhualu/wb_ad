@@ -33,8 +33,12 @@ export async function PUT(
     }
 
     const targetSlug = newSlug || params.slug
-    if (!/^[a-zA-Z0-9一-龥_-]+$/.test(targetSlug)) {
-      return NextResponse.json({ error: '文件名只能包含字母数字中文下划线连字符' }, { status: 400 })
+    // 新指定的文件名只允许英文数字下划线连字符；未指定时沿用旧 slug（可能是历史中文文件名）
+    if (newSlug && !/^[a-zA-Z0-9_-]+$/.test(newSlug)) {
+      return NextResponse.json(
+        { error: '文件名称只能包含英文、数字、下划线和连字符' },
+        { status: 400 }
+      )
     }
 
     const frontmatter = {
