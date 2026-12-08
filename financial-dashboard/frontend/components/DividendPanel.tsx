@@ -48,7 +48,8 @@ function DividendRow({
 }) {
   const [editing, setEditing] = useState(false)
   const [shares, setShares] = useState(String(item.shares ?? ''))
-  const [dps, setDps] = useState(item.dividend_per_share !== null ? String(item.dividend_per_share) : '')
+  // 编辑态录入的是「到账金额」，每股股息（税后）由 total/shares 反推展示
+  const [total, setTotal] = useState(item.total !== null ? String(item.total) : '')
   const [payDate, setPayDate] = useState(item.pay_date?.slice(0, 10) || '')
   const [notes, setNotes] = useState(item.notes || '')
   const [saving, setSaving] = useState(false)
@@ -58,9 +59,13 @@ function DividendRow({
   const handleSave = async () => {
     setSaving(true)
     try {
+      const sharesNum = parseFloat(shares) || 0
+      const totalNum = parseFloat(total)
+      // 存库口径：dividend_per_share = 到账金额 / 数量
+      const dps = totalNum && sharesNum > 0 ? totalNum / sharesNum : undefined
       await onUpdate(item.id, {
-        shares: parseFloat(shares) || 0,
-        dividend_per_share: dps === '' ? undefined : parseFloat(dps),
+        shares: sharesNum,
+        dividend_per_share: dps,
         pay_date: payDate || undefined,
         notes,
       })
@@ -71,6 +76,9 @@ function DividendRow({
   }
 
   if (editing) {
+    const sharesNum = parseFloat(shares) || 0
+    const totalNum = parseFloat(total) || 0
+    const dpsDerived = sharesNum > 0 && totalNum > 0 ? totalNum / sharesNum : null
     return (
       <tr className="bg-blue-50/50">
         <td className="whitespace-nowrap px-3 py-2 text-sm font-medium text-gray-900">
@@ -81,11 +89,14 @@ function DividendRow({
             className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none" />
         </td>
         <td className="px-3 py-2 text-right">
-          <input type="number" value={dps} onChange={(e) => setDps(e.target.value)} step="0.0001" min="0"
+          {/* 到账金额：券商记录的原始数据 */}
+          <input type="number" value={total} onChange={(e) => setTotal(e.target.value)} step="0.01" min="0"
+            placeholder="到账金额"
             className="w-28 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none" />
         </td>
-        <td className="px-3 py-2 text-right text-sm font-semibold text-gray-900">
-          {shares && dps ? getMarketCurrency(item.market) + fmtNum((parseFloat(shares) || 0) * (parseFloat(dps) || 0)) : '-'}
+        <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-500">
+          {cs}{fmtNum(dpsDerived, 4)}
+          <span className="ml-1 text-[10px] text-gray-400">← 反推</span>
         </td>
         <td className="px-3 py-2">
           <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)}
@@ -114,8 +125,10 @@ function DividendRow({
         {item.name} <span className="text-xs text-gray-400">{item.code}</span>
       </td>
       <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-700">{fmtNum(item.shares, 0)}</td>
-      <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-700">{cs}{fmtNum(item.dividend_per_share, 4)}</td>
       <td className="whitespace-nowrap px-3 py-2 text-right text-sm font-semibold text-red-700">{cs}{fmtNum(item.total)}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-500" title="到账金额 ÷ 数量">
+        {cs}{fmtNum(item.dividend_per_share, 4)}
+      </td>
       <td className="whitespace-nowrap px-3 py-2 text-sm text-gray-700">{item.pay_date?.slice(0, 10) || '-'}</td>
       <td className="max-w-48 truncate px-3 py-2 text-sm text-gray-600" title={item.notes || ''}>{item.notes || '-'}</td>
       <td className="whitespace-nowrap px-3 py-2 text-center">
@@ -168,12 +181,16 @@ export default function DividendPanel() {
     setSaving(true)
     setError('')
     try {
+      // 表单录入的是到账金额（税后），存库口径：每股 = 到账 ÷ 数量
+      const sharesNum = parseFloat(formShares) || 0
+      const totalNum = parseFloat(formDps) || 0
+      const dps = sharesNum > 0 && totalNum > 0 ? totalNum / sharesNum : undefined
       await addDividend({
         code: formCode,
         name: formName,
         market: formMarket,
-        shares: parseFloat(formShares) || 0,
-        dividend_per_share: formDps ? parseFloat(formDps) : undefined,
+        shares: sharesNum,
+        dividend_per_share: dps,
         pay_date: formDate || undefined,
         notes: formNotes || undefined,
       })
@@ -253,10 +270,10 @@ export default function DividendPanel() {
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">
-                每股股息（{getMarketCurrency(formMarket)}）
+                到账金额（{getMarketCurrency(formMarket)}，税后）
               </label>
-              <input type="number" value={formDps} onChange={(e) => setFormDps(e.target.value)} step="0.0001" min="0"
-                placeholder="28.0242" className={inputCls} />
+              <input type="number" value={formDps} onChange={(e) => setFormDps(e.target.value)} step="0.01" min="0"
+                placeholder="8407.26" className={inputCls} />
             </div>
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">发放日期</label>
@@ -265,12 +282,14 @@ export default function DividendPanel() {
             <div className="md:col-span-6">
               <label className="mb-1 block text-sm font-medium text-gray-700">备注</label>
               <input type="text" value={formNotes} onChange={(e) => setFormNotes(e.target.value)}
-                placeholder="如：2025 年报分红 10 派 280.24 / 特别股息" className={inputCls} />
+                placeholder="如：2025 年报分红 10 派 280.24（含税）/ 特别股息" className={inputCls} />
             </div>
           </div>
           {formShares && formDps && (
             <p className="mt-3 text-sm text-blue-700">
-              预计到账：{getMarketCurrency(formMarket)}{fmtNum((parseFloat(formShares) || 0) * (parseFloat(formDps) || 0))}
+              每股股息（税后）= 到账 ÷ 数量 = {getMarketCurrency(formMarket)}
+              {((parseFloat(formDps) || 0) / (parseFloat(formShares) || 0)).toFixed(4)}
+              {Number.isFinite((parseFloat(formDps) || 0) / (parseFloat(formShares) || 0)) ? '' : '（请填数量）'}
             </p>
           )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
@@ -315,7 +334,7 @@ export default function DividendPanel() {
                 <table className="w-full">
                   <thead className="bg-gray-50">
                     <tr>
-                      {['标的', '数量', '每股股息', '到账金额', '发放日期', '备注', '操作'].map((h) => (
+                      {['标的', '数量', '到账金额（税后）', '每股股息（税后）', '发放日期', '备注', '操作'].map((h) => (
                         <th key={h} className={`px-3 py-2 text-xs font-medium uppercase tracking-wider text-gray-500 ${h === '标的' || h === '备注' || h === '发放日期' || h === '操作' ? 'text-left' : 'text-right'}`}>{h}</th>
                       ))}
                     </tr>

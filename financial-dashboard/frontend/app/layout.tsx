@@ -38,6 +38,12 @@ export default function RootLayout({
               >
                 筛选股票
               </a>
+              <a
+                href="/blog"
+                className="text-gray-600 hover:text-blue-600 hover:underline"
+              >
+                我的博客
+              </a>
             </div>
           </div>
         </nav>
