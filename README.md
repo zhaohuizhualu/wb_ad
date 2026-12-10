@@ -15,6 +15,17 @@
 └── financial-dashboard/backend/data/db.sqlite3  ← 运行时数据（rsync 同步）
 ```
 
+## 质量门禁
+
+提交前在本地跑一次统一门禁，覆盖前后端全部检查（后端测试 / 前端测试 / 类型检查 / 生产构建），任一步失败即整体失败：
+
+```bash
+./scripts/ci.sh
+```
+
+门禁项的内容由 `financial-dashboard/backend/tests/test_ci_gate.py` 锁定，防止漏跑。
+结构复杂度棘轮由后端测试自动执行（`tests/test_structure_ratchet.py`）。
+
 ## 日常工作流
 
 ### 发布代码 / 文章（本地 → 服务器）
