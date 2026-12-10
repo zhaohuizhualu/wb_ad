@@ -27,3 +27,8 @@ class InvalidRequestError(DomainError):
 class ConflictError(DomainError):
     status_code = 400
     default_message = "存在冲突"
+
+
+class InternalError(DomainError):
+    status_code = 500
+    default_message = "服务内部错误"

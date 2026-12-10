@@ -168,6 +168,25 @@ def search_stocks(query: str, limit: int = 5) -> list:
         return []
 
 
+def search_stock_name(code: str) -> tuple:
+    """按代码查股票名称，返回 (name, found)。用于添加公司时免手填。"""
+    try:
+        resp = requests.get(
+            EASTMONEY_SUGGEST_URL,
+            params={"input": code, "type": "14", "count": "5"},
+            timeout=10,
+        )
+        items = resp.json().get("QuotationCodeTable", {}).get("Data", [])
+        for item in items:
+            item_code = (item.get("Code") or "").upper()
+            if item_code == code.upper() or item_code == code.split(".")[0].upper():
+                return item.get("Name", ""), True
+        return "", False
+    except Exception as e:
+        logger.warning("搜索股票名称失败: {}", e)
+        return "", False
+
+
 # ======================================================================
 # 估值快照（市值 / PE / PB）
 # ======================================================================

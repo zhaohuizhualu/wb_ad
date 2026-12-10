@@ -30,10 +30,11 @@ def portfolio_without_network(monkeypatch):
 
 @pytest.fixture
 def companies_without_network(monkeypatch):
-    import app.api.companies as mod
+    """隔离「添加公司」时的抓取与名称查询。"""
+    import app.services.companies as mod
 
-    monkeypatch.setattr(mod, "update_company_data", lambda target: None)
-    monkeypatch.setattr(mod, "_search_stock_name", lambda code: ("贵州茅台", True))
+    monkeypatch.setattr(mod, "sync_company_data", lambda target: None)
+    monkeypatch.setattr(mod.market_data, "search_stock_name", lambda code: ("贵州茅台", True))
     return mod
 
 
