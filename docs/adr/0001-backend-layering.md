@@ -1,6 +1,6 @@
 # ADR 0001：引入 domain / services 分层，消除 API 互引与重复代码
 
-- 状态：已采纳（分阶段实施中）
+- 状态：已采纳（阶段 1-4 已完成，阶段 5 见 ADR 0005）
 - 日期：2026-12-10
 
 ## 背景
@@ -36,16 +36,18 @@ api (路由/控制器)  ──►  services (用例/外部服务)  ──►  do
 | 阶段 | 内容 | 状态 |
 |------|------|------|
 | 1 | 建 domain/securities + services/fx，消除 API 互引与重复 | 已完成 |
-| 2 | 拆分 valuation.py：行情抓取下沉 services，路由瘦身 | 部分完成（重复规则已委托 domain；抓取层待拆） |
-| 3 | 消除 tasks → api 反向依赖（scheduler 改调 service） | 待办（需先把 YTD 计算抽为 service） |
-| 4 | API 层统一用 `Depends(get_db)` 替换裸 `SessionLocal()` | 待办 |
-| 5 | 前端巨头组件（portfolio/page.tsx 1311 行）拆分 | 待办（需先补可验证手段） |
+| 2 | 拆分 valuation.py：抓取下沉 infra、聚合下沉 service | 已完成（1105 → 34 行，见 ADR 0002） |
+| 3 | 消除 tasks → api 反向依赖 | 已完成（scheduler 215 → 61 行，只做任务注册） |
+| 4 | API 层统一 `Depends(get_db)`，消除裸 `SessionLocal()` | 已完成（后端已无裸会话） |
+| 5 | 持久化统一到 ORM + repositories | 已完成（见 ADR 0003） |
+| 6 | 前端巨头组件（portfolio/page.tsx 1311 行）拆分 | 待办（本轮范围外，需先补前端可验证手段） |
 
 ## 后果
 
 - 正面：依赖方向明确；纯函数可单测（`tests/test_securities.py`、`tests/test_fx.py`）；
   重复逻辑单一来源；后续拆分 valuation 有安全网。
-- 负面/债务：`api` 层仍保留 `_get_secid` 等薄别名，是过渡态，最终随阶段 2 一并清理。
+- 负面/债务：`infra/financials.py` 仍是单文件 480 行、`_get_a_share_data` 圈复杂度 28，
+  且缺解析层单测；拆分前必须先补固定报文测试（见 ADR 0002 待办）。
 - 验证方式：每阶段 `pytest` 全绿 + `import main` 路由数不变（当前 39）。
 
 ## 测试

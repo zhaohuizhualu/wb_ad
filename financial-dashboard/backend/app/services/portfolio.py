@@ -5,8 +5,6 @@
 """
 import time
 
-from loguru import logger
-
 from app.domain.errors import InvalidRequestError, NotFoundError
 from app.domain.pnl import summarize_portfolio
 from app.domain.securities import detect_market, normalize_code

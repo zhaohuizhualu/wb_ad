@@ -6,7 +6,7 @@
 import pytest
 
 from app.infra.common import num
-from app.infra.kline import _secid_to_tencent, tencent_realtime_quote  # noqa: F401
+from app.infra.kline import _secid_to_tencent
 
 
 class TestNum:
