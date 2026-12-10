@@ -1,7 +1,8 @@
 """财务指标持久化。"""
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
-from app.models.models import CoreMetric
+from app.models.models import Company, CoreMetric
 
 
 class MetricsRepository:
@@ -16,6 +17,30 @@ class MetricsRepository:
             self.db.query(CoreMetric)
             .filter(CoreMetric.company_id == company_id, CoreMetric.report_type == "annual")
             .order_by(CoreMetric.report_year.asc())
+            .all()
+        )
+
+    def annual_for_company_desc(self, company_id: int) -> list:
+        return (
+            self.db.query(CoreMetric)
+            .filter(CoreMetric.company_id == company_id, CoreMetric.report_type == "annual")
+            .order_by(CoreMetric.report_year.desc())
+            .all()
+        )
+
+    def non_annual_for_company_desc(self, company_id: int) -> list:
+        return (
+            self.db.query(CoreMetric)
+            .filter(CoreMetric.company_id == company_id, CoreMetric.report_type != "annual")
+            .order_by(CoreMetric.report_year.desc(), CoreMetric.report_type.desc())
+            .all()
+        )
+
+    def annual_all_desc(self) -> list:
+        return (
+            self.db.query(CoreMetric)
+            .filter(CoreMetric.report_type == "annual")
+            .order_by(CoreMetric.report_year.desc())
             .all()
         )
 
@@ -43,6 +68,30 @@ class MetricsRepository:
         return (
             self.db.query(CoreMetric)
             .filter(CoreMetric.company_id == company_id, CoreMetric.report_type != "annual")
+            .all()
+        )
+
+    def screener_rows(self, suffixes: tuple, start_year: int, end_year: int) -> list:
+        """筛选用的宽表：公司 + 年度毛利率/净利率/营收增速。"""
+        code_filters = [Company.code.endswith(suffix) for suffix in suffixes]
+        return (
+            self.db.query(
+                Company.id,
+                Company.code,
+                Company.name,
+                Company.currency,
+                CoreMetric.report_year,
+                CoreMetric.gross_margin,
+                CoreMetric.net_margin,
+                CoreMetric.revenue_yoy,
+            )
+            .join(Company, Company.id == CoreMetric.company_id)
+            .filter(and_(
+                CoreMetric.report_type == "annual",
+                CoreMetric.report_year >= start_year,
+                CoreMetric.report_year <= end_year,
+                or_(*code_filters),
+            ))
             .all()
         )
 

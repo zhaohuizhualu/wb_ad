@@ -1,3 +1,12 @@
+"""财报抓取与指标计算（东财 datacenter）。
+
+放在 infra 的原因：本模块只做「取外部数据 + 按市场口径归一」，不含业务决策。
+上游字段名、口径差异（A股累计/美股单季/港股半年）全部封闭在此。
+
+已知债务：单文件 474 行、`_get_a_share_data` 圈复杂度 28，且缺少解析层单测。
+拆分前必须先为该函数补固定报文测试（见 ADR 0002 待办）。
+"""
+
 import re
 import time
 from typing import Dict, Any, List

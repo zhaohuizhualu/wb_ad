@@ -13,7 +13,7 @@ from app.core.database import SessionLocal
 from app.domain.metrics import growth_rate
 from app.repositories.company import CompanyRepository
 from app.repositories.metrics import MetricsRepository
-from app.services.fetcher import EastMoneyFetcher
+from app.infra.financials import EastMoneyFetcher
 
 # 季度环比的上一个周期；q1 的环比对应去年 q4
 _QUARTER_ORDER = ["q1", "q2", "q3", "q4", "h1", "h2"]
