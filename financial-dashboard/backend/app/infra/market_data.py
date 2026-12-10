@@ -4,23 +4,26 @@
 `fetch_last_close_price(code) -> (price, date)` 这类稳定契约。
 上游接口改版时只需要改这一个模块。
 
-这些函数会发起网络请求，因此不写单元测试断言数值，而是由
-tests/test_valuation_sources.py 用固定报文锁定解析行为。
+单测不联网：tests/test_valuation_sources.py 用固定报文锁定解析行为。
 """
 from datetime import datetime
 import re
+import time
 
 import requests
 from loguru import logger
 
 from app.domain.securities import to_secid
-
-_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+from app.infra.common import EASTMONEY_HEADERS, TENCENT_HEADERS, num
 
 TENCENT_QUOTE_URL = "https://qt.gtimg.cn/q=%s"
 EASTMONEY_STOCK_URL = "%s://push2.eastmoney.com/api/qt/stock/get"
 EASTMONEY_SUGGEST_URL = "https://searchapi.eastmoney.com/api/suggest/get"
+EASTMONEY_BONUS_URL = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
+
+# 股息率缓存：按日更新即可
+_dividend_cache = {"data": {}, "timestamp": 0}
+DIVIDEND_CACHE_TTL = 86400
 
 _SUFFIX_BY_QUOTE_ID = (
     ("1.", ".SH"),
@@ -33,6 +36,12 @@ _SUFFIX_BY_QUOTE_ID = (
 
 _SUPPORTED_MARKET_TYPES = ("沪A", "深A", "京A", "港股", "美股")
 
+A_SHARE_SUFFIXES = (".SH", ".SZ", ".BJ")
+
+
+# ======================================================================
+# 个股实时价格
+# ======================================================================
 
 def _tencent_symbol(code: str) -> str:
     c = code.upper()
@@ -48,36 +57,6 @@ def _tencent_symbol(code: str) -> str:
     return "us" + c
 
 
-def tencent_quote(code: str):
-    """腾讯行情兜底：返回 (price, date_str) 或 (None, None)。
-
-    响应为 GBK 的 v_symbol="...~..." 格式，[3]=现价，[30]=行情时间。
-    """
-    try:
-        resp = requests.get(
-            TENCENT_QUOTE_URL % _tencent_symbol(code),
-            headers={"User-Agent": _UA, "Referer": "https://gu.qq.com/"},
-            timeout=8,
-        )
-        text = resp.content.decode("gbk", errors="ignore")
-        m = re.search(r'="([^"]+)"', text)
-        if not m:
-            return None, None
-        fields = m.group(1).split("~")
-        if len(fields) < 4:
-            return None, None
-        try:
-            price = float(fields[3])
-        except (TypeError, ValueError):
-            return None, None
-        if price <= 0:
-            return None, None
-        return price, _parse_quote_date(fields[30] if len(fields) > 30 else "")
-    except Exception as e:
-        logger.warning("腾讯行情 {} 获取失败: {}", code, e)
-        return None, None
-
-
 def _parse_quote_date(raw: str) -> str:
     """[30] 字段：A股 20261201145509 / 港美股 "2026/11/30 16:08:19"。"""
     if len(raw) >= 8 and raw[:8].isdigit():
@@ -85,6 +64,39 @@ def _parse_quote_date(raw: str) -> str:
     if len(raw) >= 10:
         return raw[:10].replace("/", "-")
     return datetime.now().strftime("%Y-%m-%d")
+
+
+def _tencent_fields(code: str):
+    """取腾讯行情报文字段列表。失败返回 None。"""
+    try:
+        resp = requests.get(
+            TENCENT_QUOTE_URL % _tencent_symbol(code),
+            headers=TENCENT_HEADERS,
+            timeout=8,
+        )
+        text = resp.content.decode("gbk", errors="ignore")
+        match = re.search(r'="([^"]+)"', text)
+        if not match:
+            return None
+        fields = match.group(1).split("~")
+        return fields if len(fields) >= 4 else None
+    except Exception as e:
+        logger.warning("腾讯行情 {} 获取失败: {}", code, e)
+        return None
+
+
+def tencent_quote(code: str):
+    """腾讯行情兜底：返回 (price, date_str) 或 (None, None)。
+
+    响应为 GBK 的 v_symbol="...~..." 格式，[3]=现价，[30]=行情时间。
+    """
+    fields = _tencent_fields(code)
+    if not fields:
+        return None, None
+    price = num(fields[3])
+    if not price or price <= 0:
+        return None, None
+    return price, _parse_quote_date(fields[30] if len(fields) > 30 else "")
 
 
 def fetch_last_close_price(code: str) -> tuple:
@@ -95,7 +107,7 @@ def fetch_last_close_price(code: str) -> tuple:
                 EASTMONEY_STOCK_URL % scheme,
                 params={"secid": to_secid(code), "fields": "f43,f60", "fltt": 2},
                 timeout=8,
-                headers={"User-Agent": _UA, "Referer": "https://quote.eastmoney.com/"},
+                headers=EASTMONEY_HEADERS,
             )
             info = resp.json().get("data")
             if info:
@@ -117,8 +129,7 @@ def fetch_last_close_price(code: str) -> tuple:
 def validate_stock_code(code: str) -> tuple:
     """校验代码可用性，返回 (是否有效, 错误信息)。会发起一次行情请求。"""
     c = code.upper()
-    valid_suffixes = (".SH", ".SZ", ".BJ", ".HK", ".O", ".N", ".A")
-    has_suffix = c.endswith(valid_suffixes)
+    has_suffix = c.endswith(A_SHARE_SUFFIXES + (".HK", ".O", ".N", ".A"))
     if not has_suffix and not c.isdigit() and not c.isalpha():
         return False, "股票代码格式不正确"
 
@@ -155,3 +166,163 @@ def search_stocks(query: str, limit: int = 5) -> list:
     except Exception as e:
         logger.warning("搜索股票失败: {}", e)
         return []
+
+
+# ======================================================================
+# 估值快照（市值 / PE / PB）
+# ======================================================================
+
+def fetch_realtime_valuation_tencent(code: str) -> dict:
+    """腾讯行情兜底源（qt.gtimg.cn，稳定、GBK 编码）。
+
+    字段位置（实测校准，2026-11-30）：
+      A股: [3]价 [39]PE(TTM) [44]/[45]总市值(亿CNY) [46]PB [52]PE静 [53]PE(TTM)
+      港股: [3]价 [39]PE(TTM) [44]/[45]总市值(亿HKD)
+      美股: [3]价 [39]PE(TTM) [45]总市值(亿USD) [47]股息率% [51]PB
+    市值统一乘 1e8 回原币种。
+    """
+    symbol = _tencent_symbol(code)
+    fields = _tencent_fields(code)
+    if not fields or len(fields) < 46:
+        return {}
+
+    price = num(fields[3])
+    if price is None or price <= 0:
+        return {}
+
+    def at(idx):
+        return num(fields[idx]) if len(fields) > idx else None
+
+    if symbol.startswith(("sh", "sz")):
+        market_cap = at(44) or at(45)
+        return {
+            "price": price, "name": fields[1],
+            "market_cap": market_cap * 1e8 if market_cap else None,
+            "pe_ttm": at(53) or at(39),
+            "pe_static": at(52),
+            "pe_dynamic": None,
+            "pb": at(46),
+        }
+    if symbol.startswith("hk"):
+        market_cap = at(44) or at(45)
+        return {
+            "price": price, "name": fields[1],
+            "market_cap": market_cap * 1e8 if market_cap else None,
+            "pe_ttm": at(39),
+            "pe_static": None,
+            "pe_dynamic": None,
+            "pb": None,
+        }
+    market_cap = at(45)
+    return {
+        "price": price, "name": fields[1],
+        "market_cap": market_cap * 1e8 if market_cap else None,
+        "pe_ttm": at(39),
+        "pe_static": None,
+        "pe_dynamic": None,
+        "pb": at(51),
+    }
+
+
+def fetch_realtime_valuation(code: str) -> dict:
+    """实时估值：市值、PE(TTM)、PE(静)、PB。
+
+    主源：东财 qt/stock/get（字段全：PE静/PE动/PB）
+    兜底：腾讯 qt.gtimg.cn（东财 push2 对云服务器间歇性拒连时的备用路径）
+    字段映射（东财）：f43价/f116市值/f162 PE静/f163 PE(TTM)/f164 PE动/f167 PB
+    """
+    params = {
+        "secid": to_secid(code),
+        "fields": "f43,f57,f58,f116,f162,f163,f164,f167",
+        "fltt": 2,
+    }
+    for scheme in ("https", "http"):
+        for attempt in range(2):
+            try:
+                resp = requests.get(
+                    EASTMONEY_STOCK_URL % scheme,
+                    params=params,
+                    headers=EASTMONEY_HEADERS,
+                    timeout=8,
+                )
+                data = resp.json().get("data")
+                if data and data.get("f43") is not None:
+                    return {
+                        "price": data.get("f43"),
+                        "name": data.get("f58"),
+                        "market_cap": data.get("f116"),
+                        "pe_ttm": data.get("f163") or None,
+                        "pe_static": data.get("f162") or None,   # 美股此字段常为 0，归一为 None
+                        "pe_dynamic": data.get("f164") or None,
+                        "pb": data.get("f167") or None,
+                    }
+            except Exception as e:
+                logger.warning("获取 {} 实时估值 {} 第{}次: {}", code, scheme, attempt + 1, e)
+            time.sleep(0.5)
+
+    result = fetch_realtime_valuation_tencent(code)
+    if result:
+        logger.info("{} 使用腾讯兜底源", code)
+        return result
+    return {}
+
+
+# ======================================================================
+# 股息率
+# ======================================================================
+
+def fetch_dividend_yield(code: str):
+    """近 12 个月每股分红合计 → 股息率(%)。
+
+    A 股用 RPT_SHAREBONUS_DET（PRETAX_BONUS_RMB 是每 10 股税前派息，需 /10）。
+    港美股接口口径不同，暂不支持，返回 None。
+    """
+    c = code.upper()
+    if not c.endswith(A_SHARE_SUFFIXES):
+        return None
+
+    now = time.time()
+    if now - _dividend_cache["timestamp"] > DIVIDEND_CACHE_TTL:
+        _dividend_cache["data"] = {}
+        _dividend_cache["timestamp"] = now
+    if c in _dividend_cache["data"]:
+        return _dividend_cache["data"][c]
+
+    try:
+        resp = requests.get(
+            EASTMONEY_BONUS_URL,
+            params={
+                "reportName": "RPT_SHAREBONUS_DET",
+                "columns": "ALL",
+                "filter": '(SECURITY_CODE="%s")' % c.split(".")[0],
+                "pageNumber": 1,
+                "pageSize": 50,
+                "sortColumns": "EX_DIVIDEND_DATE",
+                "sortTypes": "-1",
+            },
+            headers=EASTMONEY_HEADERS,
+            timeout=10,
+        )
+        rows = (resp.json().get("result") or {}).get("data") or []
+    except Exception as e:
+        logger.warning("获取 {} 股息率失败: {}", code, e)
+        return None
+
+    cutoff = time.time() - 365 * 86400
+    total = 0.0
+    for row in rows:
+        ex_date = row.get("EX_DIVIDEND_DATE") or ""
+        if not ex_date:
+            continue
+        try:
+            paid_at = datetime.strptime(ex_date[:10], "%Y-%m-%d").timestamp()
+        except ValueError:
+            continue
+        if paid_at >= cutoff:
+            bonus = num(row.get("PRETAX_BONUS_RMB"))   # 每 10 股
+            if bonus:
+                total += bonus / 10.0
+
+    yield_pct = total if total else None
+    _dividend_cache["data"][c] = yield_pct
+    return yield_pct
