@@ -35,11 +35,11 @@ api (路由/控制器)  ──►  services (用例/外部服务)  ──►  do
 
 | 阶段 | 内容 | 状态 |
 |------|------|------|
-| 1 | 建 domain/securities + services/fx，消除 API 互引与重复 | 本次 |
-| 2 | 拆分 valuation.py：行情抓取下沉 services，路由瘦身 | 待办 |
-| 3 | 消除 tasks → api 反向依赖（scheduler 改调 service） | 待办 |
+| 1 | 建 domain/securities + services/fx，消除 API 互引与重复 | 已完成 |
+| 2 | 拆分 valuation.py：行情抓取下沉 services，路由瘦身 | 部分完成（重复规则已委托 domain；抓取层待拆） |
+| 3 | 消除 tasks → api 反向依赖（scheduler 改调 service） | 待办（需先把 YTD 计算抽为 service） |
 | 4 | API 层统一用 `Depends(get_db)` 替换裸 `SessionLocal()` | 待办 |
-| 5 | 前端巨头组件（portfolio/page.tsx 1311 行）拆分 | 待办 |
+| 5 | 前端巨头组件（portfolio/page.tsx 1311 行）拆分 | 待办（需先补可验证手段） |
 
 ## 后果
 
