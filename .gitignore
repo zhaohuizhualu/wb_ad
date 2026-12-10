@@ -1,6 +1,9 @@
 # Dependencies
 **/node_modules
 **/node_modules/
+# 部署链路统一用 npm（deploy/server_update.sh: npm ci || npm install），
+# 不引入 pnpm lock，避免本地与线上包管理器割裂。
+**/pnpm-lock.yaml
 
 # Build outputs
 **/.next
