@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, Float, DateTime, Text, UniqueConstraint
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 from app.core.database import Base
 
 
@@ -98,3 +98,123 @@ class BusinessUpdate(Base):
             name="uq_business_update"
         ),
     )
+
+
+# ======================================================================
+# 以下模型由历史裸 sqlite 建表语句迁入（W1 持久化统一）。
+#
+# 硬约束：schema 必须与旧 DDL 完全等价——列名、类型亲和性、可空性、
+# 默认值、主键自增、唯一约束。任何一处不一致都会在已有生产库上
+# 静默写错值。tests/test_schema_equivalence.py 逐列锁定这一点，
+# 修改这些模型前必须同时确认该测试仍然通过。
+# ======================================================================
+
+
+class PortfolioPosition(Base):
+    """持仓。历史表名维持 portfolio（线上库已有数据，不重命名）。"""
+
+    __tablename__ = "portfolio"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String, nullable=False, unique=True)
+    name = Column(String, nullable=False)
+    market = Column(String, nullable=False, server_default="A股")
+    shares = Column(Float, nullable=False, server_default=text("0"))
+    avg_cost = Column(Float)
+    fee = Column(Float, server_default=text("0"))
+    last_price = Column(Float)
+    last_price_date = Column(String)
+    notes = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now())
+
+
+class ClosedStock(Base):
+    """已清仓股票。"""
+
+    __tablename__ = "closed_stocks"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    market = Column(String, nullable=False, server_default="A股")
+    buy_date = Column(String)
+    sell_date = Column(String)
+    shares = Column(Float, nullable=False, server_default=text("0"))
+    buy_price = Column(Float)
+    sell_price = Column(Float)
+    fee = Column(Float, server_default=text("0"))
+    notes = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class ClosedOption(Base):
+    """已清仓期权。"""
+
+    __tablename__ = "closed_options"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    underlying_code = Column(String, nullable=False)
+    contract_code = Column(String, nullable=False)
+    market = Column(String, nullable=False, server_default="美股")
+    option_type = Column(String)
+    direction = Column(String)
+    strike_price = Column(Float)
+    open_date = Column(String)
+    close_date = Column(String)
+    contracts = Column(Float, nullable=False, server_default=text("0"))
+    multiplier = Column(Float, server_default=text("100"))
+    open_premium = Column(Float)
+    close_premium = Column(Float)
+    fee = Column(Float, server_default=text("0"))
+    notes = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class Dividend(Base):
+    """分红记录。"""
+
+    __tablename__ = "dividends"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    market = Column(String, nullable=False, server_default="A股")
+    shares = Column(Float, nullable=False, server_default=text("0"))
+    dividend_per_share = Column(Float)
+    pay_date = Column(String)
+    notes = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class DecisionLog(Base):
+    """投资决策日志。"""
+
+    __tablename__ = "decision_logs"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    action = Column(String, server_default="买入")
+    log_date = Column(String, nullable=False)
+    thesis = Column(Text)
+    valuation = Column(Text)
+    sell_condition = Column(Text)
+    review = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now())
+
+
+class KlineCache(Base):
+    """K 线基准值持久化缓存（可随时丢弃重建，不作为业务事实来源）。"""
+
+    __tablename__ = "kline_cache"
+
+    key = Column(String, primary_key=True)
+    value = Column(Float)
+

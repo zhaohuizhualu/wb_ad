@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from loguru import logger
+from sqlalchemy.orm import Session
 import requests
 
-from app.core.database import SessionLocal
+from app.core.database import get_db
 from app.models.models import Company
 from app.tasks.scheduler import update_company_data
 from app.domain.securities import normalize_code, detect_market, detect_currency
@@ -41,30 +42,24 @@ def _search_stock_name(code: str) -> tuple:
 
 
 @router.get("/companies")
-def get_companies():
-    from app.core.database import SessionLocal
-    db = SessionLocal()
-    try:
-        companies = db.query(Company).all()
-        return [
-            {
-                "id": c.id,
-                "code": c.code,
-                "name": c.name,
-                "exchange": c.exchange,
-                "logo_url": c.logo_url,
-                "currency": c.currency or "CNY"
-            }
-            for c in companies
-        ]
-    finally:
-        db.close()
+def get_companies(db: Session = Depends(get_db)):
+    companies = db.query(Company).all()
+    return [
+        {
+            "id": c.id,
+            "code": c.code,
+            "name": c.name,
+            "exchange": c.exchange,
+            "logo_url": c.logo_url,
+            "currency": c.currency or "CNY"
+        }
+        for c in companies
+    ]
 
 
 @router.post("/companies")
-def add_company(item: CompanyCreate):
+def add_company(item: CompanyCreate, db: Session = Depends(get_db)):
     """添加新公司并自动抓取财务数据。"""
-    db = SessionLocal()
     try:
         full_code = _auto_complete_code(item.code)
 
@@ -85,29 +80,21 @@ def add_company(item: CompanyCreate):
         market = _detect_market(full_code)
         currency = _detect_currency(full_code)
 
-        # 创建公司记录
-        company = Company(
-            code=full_code,
-            name=name,
-            exchange=market,
-            currency=currency,
-        )
+        company = Company(code=full_code, name=name, exchange=market, currency=currency)
         db.add(company)
         db.commit()
         db.refresh(company)
 
-        # 自动抓取财务数据
-        target = {
-            "code": full_code,
-            "name": name,
-            "logo_url": None,
-            "currency": currency,
-        }
+        # 自动抓取财务数据（失败不影响公司创建）
         try:
-            update_company_data(target)
+            update_company_data({
+                "code": full_code,
+                "name": name,
+                "logo_url": None,
+                "currency": currency,
+            })
         except Exception as e:
             logger.warning('抓取 {} 财务数据失败: {}', full_code, e)
-            # 财务数据抓取失败不影响公司创建
 
         return {
             "success": True,
@@ -121,5 +108,3 @@ def add_company(item: CompanyCreate):
     except Exception as e:
         logger.error('添加公司失败: {}', e)
         raise HTTPException(status_code=500, detail=str(e))
-    finally:
-        db.close()
