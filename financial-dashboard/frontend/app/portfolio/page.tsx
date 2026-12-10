@@ -29,12 +29,10 @@ import { getDividends, Dividend } from '@/lib/api'
 import {
   MARKET_OPTIONS,
   calcMarketValue,
-  formatCurrency,
   formatNumber,
   formatShares,
   getMarketCurrency,
   profitColor,
-  round2,
 } from '@/lib/portfolio-format'
 import {
   calcClosedTotals,
@@ -44,6 +42,9 @@ import {
   groupAndSortByMarketValue,
   groupByMarket,
 } from '@/lib/portfolio-calc'
+import ClosedSummary from '@/components/portfolio/ClosedSummary'
+import DividendSummary from '@/components/portfolio/DividendSummary'
+import HoldingsSummary from '@/components/portfolio/HoldingsSummary'
 import NotesCell from '@/components/portfolio/NotesCell'
 import ClosedStockForm from '@/components/portfolio/ClosedStockForm'
 import ClosedOptionForm from '@/components/portfolio/ClosedOptionForm'
@@ -322,100 +323,29 @@ export default function PortfolioPage() {
         {/* ===== 持仓部分总览 ===== */}
         <div className="mb-4">
           <h2 className="mb-3 text-lg font-bold text-gray-800">持仓</h2>
-          {summary && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-              <div className="rounded-lg bg-white p-5 shadow">
-                <div className="text-sm text-gray-500">总资产（人民币）</div>
-                <div className="mt-1 text-2xl font-bold text-gray-900">{formatCurrency(summary.grand_total)}</div>
-              </div>
-              <div className="rounded-lg bg-white p-5 shadow">
-                <div className="text-sm text-gray-500">总成本（人民币）</div>
-                <div className="mt-1 text-2xl font-bold text-gray-900">{formatCurrency(summary.grand_cost)}</div>
-              </div>
-              <div className="rounded-lg bg-white p-5 shadow">
-                <div className="text-sm text-gray-500">总盈亏</div>
-                <div className={`mt-1 text-2xl font-bold ${profitColor(summary.grand_profit_rate)}`}>
-                  {formatCurrency(summary.grand_profit)}
-                </div>
-              </div>
-              <div className="rounded-lg bg-white p-5 shadow">
-                <div className="text-sm text-gray-500">收益率</div>
-                <div className={`mt-1 text-2xl font-bold ${profitColor(summary.grand_profit_rate)}`}>
-                  {summary.grand_profit_rate !== null && summary.grand_profit_rate !== undefined
-                    ? (summary.grand_profit_rate >= 0 ? '+' : '') + formatNumber(summary.grand_profit_rate, 2) + '%'
-                    : '-'}
-                </div>
-              </div>
-            </div>
-          )}
+          <HoldingsSummary summary={summary} />
         </div>
 
         {/* ===== 清仓部分总览 ===== */}
         <div className="mb-6">
           <h2 className="mb-3 text-lg font-bold text-gray-800">清仓</h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">总成本（人民币）</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900">
-                {closedTotalCost > 0 ? formatCurrency(round2(closedTotalCost)) : '-'}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">总盈亏</div>
-              <div className={`mt-1 text-2xl font-bold ${profitColor(closedTotalProfitRate)}`}>
-                {closedTotalCost > 0 ? (closedTotalProfit >= 0 ? '+' : '') + formatCurrency(round2(closedTotalProfit)) : '-'}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">收益率</div>
-              <div className={`mt-1 text-2xl font-bold ${profitColor(closedTotalProfitRate)}`}>
-                {closedTotalProfitRate !== null ? (closedTotalProfitRate >= 0 ? '+' : '') + formatNumber(closedTotalProfitRate, 2) + '%' : '-'}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">记录数</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900">
-                {closedStocks.length + closedOptions.length} 条
-                <span className="ml-2 text-sm font-normal text-gray-400">
-                  (股票{closedStocks.length} + 期权{closedOptions.length})
-                </span>
-              </div>
-            </div>
-          </div>
+          <ClosedSummary
+            closedStocks={closedStocks}
+            closedOptions={closedOptions}
+            totals={closedTotals}
+          />
         </div>
 
         {/* ===== 股息部分总览 ===== */}
         <div className="mb-6">
           <h2 className="mb-3 text-lg font-bold text-gray-800">股息</h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">累计股息（人民币）</div>
-              <div className="mt-1 text-2xl font-bold text-red-700">
-                {dividends.length > 0 ? formatCurrency(round2(dividendTotalCny)) : '-'}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">{currentYear} 年股息（人民币）</div>
-              <div className="mt-1 text-2xl font-bold text-red-700">
-                {dividends.length > 0 ? formatCurrency(round2(dividendYearCny)) : '-'}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">股息率（年股息 ÷ 当前市值）</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900">
-                {dividendYield !== null ? formatNumber(dividendYield, 2) + '%' : '-'}
-              </div>
-            </div>
-            <div className="rounded-lg bg-white p-5 shadow">
-              <div className="text-sm text-gray-500">记录数</div>
-              <div className="mt-1 text-2xl font-bold text-gray-900">
-                {dividends.length} 条
-                <span className="ml-2 text-sm font-normal text-gray-400">
-                  (A股{dividends.filter(d => d.market === 'A股').length} + 港股{dividends.filter(d => d.market === '港股').length} + 美股{dividends.filter(d => d.market === '美股').length})
-                </span>
-              </div>
-            </div>
-          </div>
+          <DividendSummary
+            dividends={dividends}
+            totalCny={dividendTotalCny}
+            yearCny={dividendYearCny}
+            yieldPct={dividendYield}
+            currentYear={currentYear}
+          />
         </div>
 
         {/* 汇率信息 */}
