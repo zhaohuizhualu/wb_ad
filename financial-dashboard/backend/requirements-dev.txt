@@ -1,0 +1,5 @@
+# 开发/验证用依赖（不进入运行镜像）
+# 与 requirements.txt 分离：生产镜像只装运行时依赖，避免把测试与度量工具带进去。
+pytest
+httpx
+radon

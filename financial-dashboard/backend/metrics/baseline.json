@@ -1,0 +1,68 @@
+{
+  "scope": "app",
+  "totals": {
+    "files": 20,
+    "loc": 3465,
+    "functions": 117
+  },
+  "structure": {
+    "max_file_loc": 906,
+    "max_file": "app/api/valuation.py",
+    "files_over_400": [
+      "app/api/valuation.py",
+      "app/services/fetcher.py"
+    ],
+    "files_over_200": [
+      "app/api/closed_positions.py",
+      "app/api/portfolio.py",
+      "app/api/screener.py",
+      "app/api/valuation.py",
+      "app/services/fetcher.py"
+    ],
+    "max_function_complexity": 32,
+    "max_function": "app/api/screener.py::_screen_a_share_realtime",
+    "functions_over_15": [
+      "app/api/screener.py::_screen_a_share_realtime",
+      "app/api/valuation.py::_fetch_a_quality",
+      "app/services/fetcher.py::_get_a_share_data",
+      "app/api/closed_positions.py::_enrich_option",
+      "app/api/valuation.py::_compute_ytd",
+      "app/api/screener.py::_screen_db_multi",
+      "app/api/valuation.py::_fetch_hk_quality",
+      "app/api/valuation.py::_fetch_us_quality",
+      "app/api/valuation.py::portfolio_look_through",
+      "app/tasks/scheduler.py::_save_metrics",
+      "app/api/portfolio.py::_tencent_quote",
+      "app/tasks/scheduler.py::update_company_data",
+      "app/api/closed_positions.py::_enrich_stock",
+      "app/services/fetcher.py::_get_hk_data",
+      "app/services/fetcher.py::get_quarterly_metrics",
+      "app/api/screener.py::_fetch_all_years_concurrent",
+      "app/services/fetcher.py::_build_annual_cashflow"
+    ],
+    "average_complexity": 6.95
+  },
+  "files": {
+    "app/api/valuation.py": 906,
+    "app/services/fetcher.py": 474,
+    "app/api/closed_positions.py": 377,
+    "app/api/portfolio.py": 368,
+    "app/api/screener.py": 354,
+    "app/tasks/scheduler.py": 173,
+    "app/api/dividends.py": 118,
+    "app/api/decision_logs.py": 115,
+    "app/api/companies.py": 102,
+    "app/api/metrics.py": 89,
+    "app/models/models.py": 80,
+    "app/domain/securities.py": 74,
+    "app/services/fx.py": 56,
+    "app/core/config.py": 54,
+    "app/api/data_refresh.py": 43,
+    "app/api/business_updates.py": 40,
+    "app/core/database.py": 39,
+    "app/models/__init__.py": 2,
+    "app/domain/__init__.py": 1,
+    "app/api/__init__.py": 0
+  },
+  "generated_at": "2026-12-10T03:23:33+00:00"
+}
