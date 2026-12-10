@@ -45,7 +45,73 @@ rate = rates.get(position.market, 1.0)  # 用的是市场名：'美股' / '港�
 - 影响：极端情况下年初基准错一天，YTD 偏差被放大。
 - 修复方式：只在 `klines` 覆盖到上年 12 月最后一个交易日时才采信。
 
+## 缺陷 3：一条缺 `REPORT_DATE` 的记录会让整家公司质量指标丢失
+
+- 位置：`app/infra/fundamentals.py::_fetch_a_share`
+- 现象：
+
+```python
+for row in rows:
+    if row.get("REPORT_TYPE") != "年报":
+        continue
+    year = int((row.get("REPORT_DATE") or "")[:4])   # 空串 -> ValueError
+```
+
+同一个文件里的 `_is_annual` 有 `len(date) < 4` 保护，这里没有，两处写法不一致。
+
+- 影响：`ValueError` 会冒出整个函数，被上层 `sync_company_data` 吞掉。
+  结果是**这家公司的全部年度质量指标消失**，包括本来完全正常的那些年份，
+  而页面只表现为「没有数据」，不会报错。
+- 已复现：喂入 `[正常年报, {"REPORT_DATE": None}]`，确认抛
+  `ValueError: invalid literal for int() with base 10: ''`。
+- 修复方式：补 `if len(date) < 4: continue`，与 `_is_annual` 对齐。
+- 为什么不现在修：修复会把「整家公司无数据」变成「跳过坏行、保留好行」，
+  属于用户可见的数据完整度变化，需确认后再改。
+
+## 缺陷 4：港股同财年多份年报时，后到者覆盖先到者
+
+- 位置：`app/infra/financials.py::_get_hk_data`
+- 现象：
+
+```python
+if date_type == "001" or "年报" in report_type:
+    annual_rows[year] = row        # 直接覆盖，不比较 REPORT_DATE
+```
+
+- 对照：同文件 `_build_annual_cashflow` 用的是
+  `if entry is None or report_date > entry["date"]`，是正确的取最新写法。
+  同一个模块里两种口径并存。
+- 影响：东财接口按 `sortTypes=-1`（日期降序）返回，即**新的在前**。
+  后到者覆盖 → 旧记录（重述前）覆盖新记录（重述后）。
+  港股年报重述并不罕见，一旦发生，营业收入/毛利/净利会取到重述前的旧值。
+  A 股路径有日期比较保护，不受影响。
+- 修复方式：与 `_build_annual_cashflow` 统一，比较 `REPORT_DATE` 取最新。
+- 为什么不现在修：会改变港股财报数字。
+
+## 缺陷 5：`total` 缺失时把已取到的整页数据丢掉
+
+- 位置：`app/infra/screener_source.py::fetch_all_years`
+- 现象：
+
+```python
+_, _, items, total = future.result()
+if items and total > 0:          # total 为 0 时，即使 items 有 500 条也走 else
+    ...
+else:
+    year_page_info[year] = ([], [])   # 数据被丢弃
+```
+
+- 影响：若上游未返回 `count` 字段（`fetch_page` 里 `result.get("count", 0) or 0`
+  会退化成 0），该年份抓到的 500 条数据被整体丢弃，筛选结果为空，
+  且日志只说「无数据」，看不出是「拿不到总数」而不是「真的没有公司」。
+- 修复方式：`total` 未知时至少先保留第 1 页的 `items`。
+- 为什么不现在修：会改变筛选结果的完整性，且需先确认上游 `count` 的缺失频率。
+
 ## 现状
 
-两处均已在代码注释中标注，且**不写「锁定错误行为」的测试**——
+前两处已在代码注释中标注，且**不写「锁定错误行为」的测试**——
 避免把缺陷固化成契约。修复时直接补正确行为的测试。
+
+缺陷 3-5 由「W1/W2 补 infra 解析测试」过程中发现，同样**未修复、未写通过断言**。
+其中缺陷 3 已在 `tests/test_fundamentals_parsing.py` 的文件头注明覆盖盲区，
+避免后来者误以为该分支已被保护。

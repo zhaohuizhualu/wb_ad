@@ -62,12 +62,29 @@ services   用例编排：组合 repo / infra / domain，抛领域错误。不 i
   「改上游解析」与「改业务规则」不再互相干扰。
 - 负面/债务：
   1. 文件数与间接层增加，简单 CRUD 也要跨 3 个文件（这是分层成本，接受）。
-  2. `infra/financials.py`（财报解析）仍有 480 行、单函数圈复杂度 28，**缺解析层单测**，
-     是下一步拆分对象；拆分前必须先补固定报文测试。
+  2. `infra/financials.py`（财报解析）仍有 480 行、单函数圈复杂度 28。
+     解析层测试已补（`tests/test_financials_parsing.py`，51 条固定报文，
+     10 个变异点全部捕获），**拆分的前置条件已满足**，可以按 A股/HK/US 三条支路切开。
 - 未纳入本轮：前端（`portfolio/page.tsx` 1311 行）与深色模式的语义 token 化，见 ADR 0005。
 
 ## 门禁
 
-- `pytest` 全绿（122 条）。
+- `pytest` 全绿（235 条）。
 - `scripts/metrics.py --check`：最大文件行数、最高圈复杂度、超限文件数不得回退。
 - 路由快照 `tests/test_api_surface.py`：39 条路由，增删必须显式改快照。
+
+## 解析层测试覆盖（W1/W2 补齐后）
+
+此前 `market_data` 与 `kline` 已有解析测试（`test_valuation_sources.py` /
+`test_infra_helpers.py`），但下面三个模块**一次测试都没有**，本轮补齐：
+
+| 模块 | 行数 | 新增测试文件 | 用例数 | 变异验证 |
+|------|------|--------------|--------|----------|
+| `infra/financials.py` | 480 | `test_financials_parsing.py` | 51 | 10/10 捕获 |
+| `infra/fundamentals.py` | 239 | `test_fundamentals_parsing.py` | 37 | 10/10 捕获 |
+| `infra/screener_source.py` | 154 | `test_screener_source.py` | 25 | 5/5 捕获 |
+
+「变异验证」= 故意改坏被测逻辑，确认测试变红。只跑绿不看有效性的测试等于没有测试，
+因此新增解析测试一律附变异验证结果。第一轮 15 个变异点曾有 4 个漏网，
+暴露出「测试数据没触发目标分支」的盲区，补测后全部捕获——
+这个过程本身说明变异验证不是形式主义。
