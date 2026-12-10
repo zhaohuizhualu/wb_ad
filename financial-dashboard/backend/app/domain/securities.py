@@ -54,6 +54,20 @@ def detect_currency(code: str) -> str:
     return "CNY"
 
 
+_MARKET_CURRENCY = {"A股": "CNY", "港股": "HKD", "美股": "USD"}
+
+
+def market_to_currency(market: str) -> str:
+    """市场名 → 币种键。
+
+    汇率表以币种（USD/HKD/CNY）为键，而持仓表存的是市场名（美股/港股/A股）。
+    历史上曾直接 `rates.get(market, 1.0)`，键对不上导致港美股市值恒按 1.0 折算。
+    这里提供唯一映射，供所有需要「市场 → 汇率」的地方共用。
+    未知市场回落 CNY，与 detect_currency 的默认行为一致。
+    """
+    return _MARKET_CURRENCY.get(market, "CNY")
+
+
 def to_secid(code: str) -> str:
     """东财 secid：1.600519 / 0.000001 / 116.09992 / 105.AAPL。"""
     c = code.upper()

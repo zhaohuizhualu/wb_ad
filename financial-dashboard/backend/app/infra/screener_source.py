@@ -89,10 +89,17 @@ def fetch_all_years(years) -> dict:
             year = futures[future]
             try:
                 _, _, items, total = future.result()
-                if items and total > 0:
+                if total > 0 and items:
                     pages = _total_pages(total)
                     year_page_info[year] = (items, list(range(2, pages + 1)))
                     logger.info("A 股 {} 年报: 总计 {} 条, {} 页", year, total, pages)
+                elif items:
+                    # 上游未返回 count 时不能把已取到的整页丢掉（见 ADR 0004 缺陷 5）。
+                    # 没有总数就无法知道后续页数，但至少首页数据是可用的。
+                    year_page_info[year] = (items, [])
+                    logger.warning(
+                        "A 股 {} 年报: 缺少总数，仅保留已取到的 {} 条", year, len(items)
+                    )
                 else:
                     year_page_info[year] = ([], [])
                     logger.warning("A 股 {} 年报: 无数据", year)

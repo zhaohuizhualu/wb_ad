@@ -14,7 +14,7 @@ import re
 import requests
 from loguru import logger
 
-from app.infra.common import EASTMONEY_HEADERS, num
+from app.infra.common import EASTMONEY_HEADERS, keep_latest_by_date, num
 
 DATACENTER_URL = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
 A_SHARE_MAIN_URL = "https://datacenter.eastmoney.com/securities/api/data/get"
@@ -56,8 +56,7 @@ def _annual_rows(rows, report_type_key="REPORT_TYPE_CODE"):
         year = int(date[:4])
         if year < MIN_YEAR:
             continue
-        if year not in by_year or date > by_year[year]["date"]:
-            by_year[year] = {"date": date, "row": row}
+        keep_latest_by_date(by_year, year, {"date": date, "row": row}, date_key="date")
     return by_year
 
 
@@ -83,7 +82,12 @@ def _fetch_a_share(code: str) -> dict:
     for row in rows:
         if row.get("REPORT_TYPE") != "年报":
             continue
-        year = int((row.get("REPORT_DATE") or "")[:4])
+        date = row.get("REPORT_DATE") or ""
+        # 与 _is_annual 对齐：上游偶发缺失 REPORT_DATE，直接 int("") 会抛
+        # ValueError，让整家公司的质量指标全部丢失（见 ADR 0004 缺陷 3）。
+        if len(date) < 4:
+            continue
+        year = int(date[:4])
         if year < MIN_YEAR:
             continue
         quality[year] = {

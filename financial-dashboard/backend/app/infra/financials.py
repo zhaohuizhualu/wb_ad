@@ -303,7 +303,8 @@ class EastMoneyFetcher:
             date_type = row.get("DATE_TYPE_CODE")
             report_type = row.get("REPORT_TYPE") or ""
             if date_type == "001" or "年报" in report_type:
-                annual_rows[year] = row
+                # 同财年多份（重述/更正）按日期取最新，见 ADR 0004 缺陷 4
+                annual_rows[year] = max(annual_rows.get(year, {}), row, key=lambda r: r.get("REPORT_DATE") or "")
             elif date_type == "002" or "中报" in report_type:
                 interim_rows[year] = row
 

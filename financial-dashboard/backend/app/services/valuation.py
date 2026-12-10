@@ -13,7 +13,7 @@ import time
 
 from loguru import logger
 
-from app.domain.securities import detect_currency, normalize_code, to_secid
+from app.domain.securities import detect_currency, market_to_currency, normalize_code, to_secid
 from app.domain.valuation import (
     dividend_yield_pct,
     market_cap_in_currency,
@@ -179,9 +179,8 @@ class ValuationService:
         for position in self.portfolio.list_chronological():
             if not position.shares:
                 continue
-            # 注意：rates 以币种为键（USD/HKD/CNY），此处用市场名取值恒为 1.0，
-            # 即港美股市值未折算。保持与历史行为一致，修复需单独决策（见 ADR 0004）。
-            rate = rates.get(position.market, 1.0)
+            # rates 以币种为键，持仓存的是市场名，必须先做映射（见 ADR 0004 缺陷 1）。
+            rate = rates.get(market_to_currency(position.market), 1.0)
 
             cur_price = position.last_price
             if cur_price is None:
@@ -242,8 +241,18 @@ class ValuationService:
             klines = fetch_index_kline(
                 secid, "%d1201" % (this_year - 1), "%d1231" % (this_year - 1)
             )
+            # 只有覆盖到上年最后一个交易日的 K 线才算「年末收盘」。
+            # 请求区间到 12-31 但上游偶发只返回到 12 月中旬，此时最后一条
+            # 只是盘中某天的收盘，覆盖内置基准会把年初基准错记成半个多月前
+            # 的点位，YTD 偏差被放大（见 ADR 0004 缺陷 2）。
             if klines:
-                prev_close = klines[-1]["close"]
+                last_date = klines[-1].get("date") or ""
+                covers_year_end = False
+                if len(last_date) >= 10 and last_date.startswith("%d-12-" % (this_year - 1)):
+                    # 月末最后几个交易日；12-25 是保守下界，覆盖各市场的休市安排
+                    covers_year_end = int(last_date[8:10]) >= 25
+                if covers_year_end:
+                    prev_close = klines[-1]["close"]
         except Exception:
             pass
 

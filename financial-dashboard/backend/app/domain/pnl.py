@@ -10,7 +10,8 @@
 from datetime import datetime
 from typing import Optional
 
-MARKET_CURRENCY = {"港股": "HKD", "美股": "USD"}
+from app.domain.securities import market_to_currency
+
 DEFAULT_MARKETS = ("A股", "港股", "美股")
 
 
@@ -141,7 +142,7 @@ def summarize_portfolio(rows: list, rates: dict) -> dict:
             cost_totals[market] = 0.0
         markets[market].append(item)
 
-        rate = rates.get(MARKET_CURRENCY[market], 1.0) if market in MARKET_CURRENCY else 1.0
+        rate = rates.get(market_to_currency(market), 1.0)
         shares = item["shares"]
         if item["last_price"] is not None and shares is not None:
             totals[market] += item["last_price"] * shares * rate
