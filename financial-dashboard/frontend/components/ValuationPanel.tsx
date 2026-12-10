@@ -16,37 +16,31 @@ import {
   ValuationResponse,
   QualityMetric,
 } from '@/lib/api'
-import { formatCurrency, formatCurrencyName, formatPercent } from '@/lib/format'
-
-const CURRENCY_SYMBOL: Record<string, string> = {
-  CNY: '元',
-  USD: '美元',
-  HKD: '港元',
-}
-
-function fmtBigMoney(value: number | null | undefined, currency: string): string {
-  if (value === null || value === undefined) return '-'
-  const unit = CURRENCY_SYMBOL[currency] || '元'
-  if (Math.abs(value) >= 1e12) return (value / 1e12).toFixed(2) + '万亿' + unit
-  if (Math.abs(value) >= 1e8) return (value / 1e8).toFixed(1) + '亿' + unit
-  if (Math.abs(value) >= 1e4) return (value / 1e4).toFixed(1) + '万' + unit
-  return value.toFixed(2) + unit
-}
+import { formatCurrency, formatPercent, formatCurrencyName } from '@/lib/format'
+import {
+  currencyName,
+  formatBigMoney as fmtBigMoney,
+  dualCurrencyLabel,
+} from '@/lib/money'
 
 function fmtNum(value: number | null | undefined, digits = 2, suffix = ''): string {
   if (value === null || value === undefined) return '-'
   return value.toFixed(digits) + suffix
 }
 
-/** 毛估估计算器：未来10年净利润增速 X% × 合理倍数 Y */
+/** 毛估估计算器：未来10年净利润增速 X% × 合理倍数 Y
+ *  注意：netProfit 与 marketCap 必须同币种——marketCap 传后端折算好的
+ *  market_cap_in_report_currency（财报货币口径），PE 倍数本身与币种无关。 */
 function RoughValuation({
   netProfit,
   marketCap,
-  currency,
+  reportCurrency,
+  marketCapLabel,
 }: {
   netProfit: number | null
-  marketCap: number | null
-  currency: string
+  marketCap: number | null  // 已折算到财报货币的市值
+  reportCurrency: string
+  marketCapLabel: string    // 当前市值卡片的展示文案（含原始币种值）
 }) {
   const [growth, setGrowth] = useState('10')
   const [multiple, setMultiple] = useState('20')
@@ -111,20 +105,21 @@ function RoughValuation({
         <div className="rounded-lg bg-gray-50 p-3">
           <div className="text-xs text-gray-500">{years} 年后净利润</div>
           <div className="mt-1 text-lg font-bold text-gray-900">
-            {fmtBigMoney(futureProfit, currency)}
+            {fmtBigMoney(futureProfit, reportCurrency)}
           </div>
         </div>
         <div className="rounded-lg bg-gray-50 p-3">
           <div className="text-xs text-gray-500">毛估估市值（×{multiple}）</div>
           <div className="mt-1 text-lg font-bold text-gray-900">
-            {fmtBigMoney(intrinsicValue, currency)}
+            {fmtBigMoney(intrinsicValue, reportCurrency)}
           </div>
         </div>
         <div className="rounded-lg bg-gray-50 p-3">
-          <div className="text-xs text-gray-500">当前市值</div>
+          <div className="text-xs text-gray-500">当前市值（{currencyName(reportCurrency)}）</div>
           <div className="mt-1 text-lg font-bold text-gray-900">
-            {fmtBigMoney(marketCap, currency)}
+            {fmtBigMoney(marketCap, reportCurrency)}
           </div>
+          <div className="text-[10px] text-gray-400">{marketCapLabel}</div>
         </div>
         <div className={`rounded-lg p-3 ${margin > 0 ? 'bg-green-50' : 'bg-red-50'}`}>
           <div className="text-xs text-gray-500">隐含安全边际</div>
@@ -182,12 +177,18 @@ export default function ValuationPanel({
     return null
   }
 
-  const currency = data.currency || 'CNY'
+  // 双货币模型：reportCurrency 管财务数据，quoteCurrency 管价格/市值
+  const reportCurrency = data.report_currency || data.currency || 'CNY'
+  const quoteCurrency = data.quote_currency || 'CNY'
+  const dualCurrency = reportCurrency !== quoteCurrency
   const rt = data.realtime
   const quality = [...data.quality].sort((a, b) => a.year - b.year)
 
+  // 毛估估用的市值：优先后端折算好的财报货币口径市值
+  const marketCapForCalc = rt.market_cap_in_report_currency ?? rt.market_cap
+
   const valuationCards = [
-    { label: '当前市值', value: fmtBigMoney(rt.market_cap, currency) },
+    { label: `当前市值（${currencyName(quoteCurrency)}）`, value: fmtBigMoney(rt.market_cap, quoteCurrency) },
     { label: 'PE (TTM)', value: fmtNum(rt.pe_ttm, 2) },
     { label: 'PE (静)', value: fmtNum(rt.pe_static, 2) },
     { label: 'PE (动)', value: fmtNum(rt.pe_dynamic, 2) },
@@ -212,7 +213,7 @@ export default function ValuationPanel({
       <div className="mb-8 rounded-lg bg-white p-6 shadow">
         <h2 className="mb-1 text-xl font-bold">估值快照</h2>
         <p className="mb-4 text-xs text-gray-400">
-          好公司还要有好价格（{formatCurrencyName(currency)}计价，实时行情）
+          好公司还要有好价格（{dualCurrencyLabel(reportCurrency, quoteCurrency)}，实时行情）
         </p>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
           {valuationCards.map((card) => (
@@ -228,9 +229,19 @@ export default function ValuationPanel({
       <div className="mb-8 rounded-lg bg-white p-6 shadow">
         <h2 className="mb-1 text-xl font-bold">毛估估：它值多少钱</h2>
         <p className="mb-4 text-xs text-gray-400">
-          基于最新年度净利润 {fmtBigMoney(netProfit, currency)} 拖动滑杆做粗略估值
+          基于最新年度净利润 {fmtBigMoney(netProfit, reportCurrency)}
+          {dualCurrency ? '（市值已按汇率折算到同币种后比较）' : ''} 拖动滑杆做粗略估值
         </p>
-        <RoughValuation netProfit={netProfit} marketCap={rt.market_cap} currency={currency} />
+        <RoughValuation
+          netProfit={netProfit}
+          marketCap={marketCapForCalc}
+          reportCurrency={reportCurrency}
+          marketCapLabel={
+            dualCurrency && rt.market_cap_in_report_currency
+              ? `原始市值 ${fmtBigMoney(rt.market_cap, quoteCurrency)}，已折算`
+              : ''
+          }
+        />
       </div>
 
       {/* 质量指标趋势 */}
@@ -290,12 +301,12 @@ export default function ValuationPanel({
                         <td className={`px-4 py-3 text-right text-sm font-medium ${q.net_cash_ratio !== null && q.net_cash_ratio < 0.8 ? 'text-amber-600' : 'text-gray-900'}`}>
                           {fmtNum(q.net_cash_ratio, 2)}
                         </td>
-                        <td className="px-4 py-3 text-right text-sm text-gray-900">{fmtBigMoney(q.cash, currency)}</td>
-                        <td className="px-4 py-3 text-right text-sm text-gray-900">{fmtBigMoney(q.interest_debt, currency)}</td>
+                        <td className="px-4 py-3 text-right text-sm text-gray-900">{fmtBigMoney(q.cash, reportCurrency)}</td>
+                        <td className="px-4 py-3 text-right text-sm text-gray-900">{fmtBigMoney(q.interest_debt, reportCurrency)}</td>
                         <td className={`px-4 py-3 text-right text-sm font-medium ${netCash !== null ? (netCash >= 0 ? 'text-green-700' : 'text-red-700') : 'text-gray-400'}`}>
-                          {fmtBigMoney(netCash, currency)}
+                          {fmtBigMoney(netCash, reportCurrency)}
                         </td>
-                        <td className="px-4 py-3 text-right text-sm text-gray-900">{fmtBigMoney(q.operating_cash, currency)}</td>
+                        <td className="px-4 py-3 text-right text-sm text-gray-900">{fmtBigMoney(q.operating_cash, reportCurrency)}</td>
                       </tr>
                     )
                   })}

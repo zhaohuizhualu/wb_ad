@@ -672,21 +672,69 @@ def get_index_current(secid: str):
 # ======================================================================
 
 @router.get('/valuation')
+# ======================================================================
+# 货币模型：财报货币 vs 交易货币
+# ======================================================================
+# 财务数据（营收/净利/资产负债表）以财报货币计（Company.currency，
+# 如拼多多 CNY、苹果 USD）；实时行情（价格/市值）以交易货币计
+# （由上市市场决定：美股 USD、港股 HKD、A/B 股 CNY）。
+# 两者可能不同（如 PDD：财报 CNY、交易 USD）——所有展示和计算必须
+# 明确使用哪一种，跨币种比较前必须先折算。
+
+def get_quote_currency(code: str) -> str:
+    """交易货币：由上市市场决定。"""
+    c = code.upper()
+    if c.endswith('.HK'):
+        return 'HKD'
+    if c.endswith(('.O', '.N', '.A')):
+        return 'USD'
+    return 'CNY'  # A/B 股
+
+
+def _get_fx_rate(from_ccy: str, to_ccy: str) -> float:
+    """两币种间汇率（经 CNY 中转）。失败返回 None。"""
+    if from_ccy == to_ccy:
+        return 1.0
+    try:
+        from app.api.portfolio import _get_exchange_rates
+        rates = _get_exchange_rates()  # {'USD': 7.2(->CNY), 'HKD': 0.92(->CNY), 'CNY': 1.0}
+        if to_ccy == 'CNY':
+            return rates.get(from_ccy)
+        if from_ccy == 'CNY':
+            r = rates.get(to_ccy)
+            return 1.0 / r if r else None
+        # 交叉汇率（如 USD->HKD）：经 CNY 中转
+        r_from = rates.get(from_ccy)
+        r_to = rates.get(to_ccy)
+        return r_from / r_to if r_from and r_to else None
+    except Exception:
+        return None
+
+
 def get_valuation(code: str = Query(...)):
-    """公司详情页：估值快照 + 近十年质量指标。"""
+    """公司详情页：估值快照 + 近十年质量指标。
+
+    返回双货币口径：
+      report_currency —— 财务数据的货币（Company.currency）
+      quote_currency  —— 实时行情的货币（市场决定）
+      market_cap 始终是 quote_currency；market_cap_in_report_currency
+      为折算后市值（与净利润同币种，供毛估估/对比直接使用）。
+    """
     db = SessionLocal()
     try:
         company = db.query(Company).filter(Company.code == code.upper()).first()
         if not company:
             return {'error': 'company not found'}
         company_id = company.id
-        currency = company.currency or 'CNY'
+        report_currency = company.currency or 'CNY'
     finally:
         db.close()
+    quote_currency = get_quote_currency(code)
 
-    # 实时估值
+    # 实时估值（市值/价格均为 quote_currency）
     realtime = fetch_realtime_valuation(code)
-    # 股息率 = 近12个月每股分红合计 / 最新价（realtime 失败时置空）
+    # 股息率 = 近12个月每股分红合计 / 最新价（A 股同币种；港美股分红
+    # 币种与交易货币通常一致，近似成立；realtime 失败时置空）
     dps = fetch_dividend_yield(code)
     price = realtime.get('price') if realtime else None
     if dps and price:
@@ -694,13 +742,24 @@ def get_valuation(code: str = Query(...)):
     else:
         realtime['dividend_yield'] = None
 
+    # 市值折算到财报货币（净利润同为财报货币，毛估估直接可比）
+    market_cap = realtime.get('market_cap')
+    market_cap_in_report = None
+    if market_cap is not None:
+        fx = _get_fx_rate(quote_currency, report_currency)
+        if fx:
+            market_cap_in_report = market_cap * fx
+            realtime['market_cap_in_report_currency'] = round(market_cap_in_report, 2)
+
     # 质量指标（实时抓取，数量小不缓存）
     quality = fetch_quality_metrics(code)
     quality = _attach_net_cash_ratio(quality, company_id)
 
     return {
         'code': code.upper(),
-        'currency': currency,
+        'currency': report_currency,          # 向后兼容字段（= report_currency）
+        'report_currency': report_currency,
+        'quote_currency': quote_currency,
         'realtime': realtime,
         'quality': [
             {

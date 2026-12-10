@@ -187,7 +187,8 @@ export interface AddCompanyResult {
 export interface ValuationRealtime {
   price: number | null
   name?: string
-  market_cap: number | null
+  market_cap: number | null            // 交易货币（quote_currency）
+  market_cap_in_report_currency?: number | null  // 折算到财报货币的市值
   pe_ttm: number | null
   pe_static?: number | null
   pe_dynamic: number | null
@@ -210,7 +211,9 @@ export interface QualityMetric {
 
 export interface ValuationResponse {
   code: string
-  currency: string
+  currency: string                     // 向后兼容 = report_currency
+  report_currency?: string             // 财务数据货币
+  quote_currency?: string              // 交易货币（价格/市值）
   realtime: ValuationRealtime
   quality: QualityMetric[]
 }
