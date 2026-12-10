@@ -7,12 +7,15 @@ import time
 
 from app.core.database import SessionLocal
 from app.models.models import Company
+from app.domain.securities import normalize_code, detect_market, to_secid
+from app.services.fx import get_exchange_rates as _get_exchange_rates, get_rates_updated_at
+
+# 兼容旧内部调用名（行为收敛到 domain / services）
+_auto_complete_code = normalize_code
+_detect_market = detect_market
+_get_secid = to_secid
 
 router = APIRouter()
-
-# 汇率缓存（减少API调用）
-_exchange_cache = {"rates": {}, "timestamp": 0}
-EXCHANGE_CACHE_TTL = 3600  # 1小时
 
 
 class PortfolioCreate(BaseModel):
@@ -30,60 +33,6 @@ class PortfolioUpdate(BaseModel):
     avg_cost: Optional[float] = None
     fee: Optional[float] = None
     notes: Optional[str] = None
-
-
-def _auto_complete_code(code: str) -> str:
-    """自动补全股票代码后缀。无后缀时根据前缀推断市场。"""
-    c = code.strip().upper()
-    valid_suffixes = ['.SH', '.SZ', '.BJ', '.HK', '.O', '.N', '.A']
-    if any(c.endswith(s) for s in valid_suffixes):
-        return c
-
-    if c.isdigit():
-        if c.startswith(('600', '601', '603', '605', '688')):
-            return c + '.SH'
-        if c.startswith(('000', '001', '002', '003', '300', '301')):
-            return c + '.SZ'
-        if c.startswith(('430', '83', '87', '88', '92')):
-            return c + '.BJ'
-        if c.startswith('0') or c.startswith('8') or (1 <= len(c) <= 5):
-            return c + '.HK'
-        return c + '.SZ'
-
-    if c.isalpha():
-        return c + '.O'
-
-    return c
-
-
-def _detect_market(code: str) -> str:
-    c = code.upper()
-    if c.endswith('.HK'):
-        return '港股'
-    if c.endswith('.O') or c.endswith('.N') or c.endswith('.A'):
-        return '美股'
-    if c.endswith('.SH') or c.endswith('.SZ') or c.endswith('.BJ'):
-        return 'A股'
-    return 'A股'
-
-
-def _get_secid(code: str) -> str:
-    c = code.upper()
-    if c.endswith('.SH'):
-        return '1.' + c.replace('.SH', '')
-    if c.endswith('.SZ'):
-        return '0.' + c.replace('.SZ', '')
-    if c.endswith('.BJ'):
-        return '0.' + c.replace('.BJ', '')
-    if c.endswith('.HK'):
-        return '116.' + c.replace('.HK', '')
-    if c.endswith('.O'):
-        return '105.' + c.replace('.O', '')
-    if c.endswith('.N'):
-        return '106.' + c.replace('.N', '')
-    if c.endswith('.A'):
-        return '107.' + c.replace('.A', '')
-    return '0.' + c
 
 
 def _tencent_quote(code: str):
@@ -194,33 +143,6 @@ def _validate_stock_code(code: str) -> tuple:
         return False, '无法获取该股票行情，请检查代码是否正确'
 
     return True, ''
-
-
-def _get_exchange_rates() -> dict:
-    """获取实时汇率（USD->CNY, HKD->CNY），带缓存。"""
-    global _exchange_cache
-    now = time.time()
-    if now - _exchange_cache["timestamp"] < EXCHANGE_CACHE_TTL and _exchange_cache["rates"]:
-        return _exchange_cache["rates"]
-
-    rates = {"USD": 1.0, "HKD": 1.0, "CNY": 1.0}
-    try:
-        resp = requests.get('https://open.er-api.com/v6/latest/USD', timeout=10)
-        data = resp.json()
-        if data.get('result') == 'success':
-            usd_rates = data.get('rates', {})
-            rates['USD'] = usd_rates.get('CNY', 7.2)
-            resp2 = requests.get('https://open.er-api.com/v6/latest/HKD', timeout=10)
-            data2 = resp2.json()
-            if data2.get('result') == 'success':
-                rates['HKD'] = data2.get('rates', {}).get('CNY', 0.92)
-    except Exception as e:
-        logger.warning('获取汇率失败: {}，使用默认值', e)
-        rates = {"USD": 7.2, "HKD": 0.92, "CNY": 1.0}
-
-    _exchange_cache = {"rates": rates, "timestamp": now}
-    logger.info('汇率更新: USD={:.4f}, HKD={:.4f}', rates['USD'], rates['HKD'])
-    return rates
 
 
 def _search_stocks(query: str, limit: int = 5):
@@ -511,6 +433,6 @@ def portfolio_summary():
         'exchange_rates': {
             'USD_CNY': round(rates.get('USD', 1.0), 4),
             'HKD_CNY': round(rates.get('HKD', 1.0), 4),
-            'updated_at': time.strftime('%Y-%m-%d %H:%M', time.localtime(_exchange_cache['timestamp'])),
+            'updated_at': time.strftime('%Y-%m-%d %H:%M', time.localtime(get_rates_updated_at())),
         },
     }

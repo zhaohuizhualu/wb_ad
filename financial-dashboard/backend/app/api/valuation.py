@@ -7,6 +7,14 @@ import threading
 
 from app.core.database import SessionLocal, engine
 from app.models.models import Company
+from app.domain.securities import (
+    normalize_code,
+    detect_market,
+    detect_currency,
+    to_secid,
+    to_tencent_symbol,
+)
+from app.services.fx import get_exchange_rates, get_fx_rate
 
 router = APIRouter()
 
@@ -16,22 +24,8 @@ router = APIRouter()
 # ======================================================================
 
 def _get_secid(code: str) -> str:
-    c = code.upper()
-    if c.endswith('.SH'):
-        return '1.' + c.replace('.SH', '')
-    if c.endswith('.SZ'):
-        return '0.' + c.replace('.SZ', '')
-    if c.endswith('.BJ'):
-        return '0.' + c.replace('.BJ', '')
-    if c.endswith('.HK'):
-        return '116.' + c.replace('.HK', '')
-    if c.endswith('.O'):
-        return '105.' + c.replace('.O', '')
-    if c.endswith('.N'):
-        return '106.' + c.replace('.N', '')
-    if c.endswith('.A'):
-        return '107.' + c.replace('.A', '')
-    return '0.' + c
+    """兼容旧调用名，实际逻辑已收敛到 domain.securities.to_secid。"""
+    return to_secid(code)
 
 
 EM_HEADERS = {
@@ -687,23 +681,8 @@ def get_quote_currency(code: str) -> str:
 
 
 def _get_fx_rate(from_ccy: str, to_ccy: str) -> float:
-    """两币种间汇率（经 CNY 中转）。失败返回 None。"""
-    if from_ccy == to_ccy:
-        return 1.0
-    try:
-        from app.api.portfolio import _get_exchange_rates
-        rates = _get_exchange_rates()  # {'USD': 7.2(->CNY), 'HKD': 0.92(->CNY), 'CNY': 1.0}
-        if to_ccy == 'CNY':
-            return rates.get(from_ccy)
-        if from_ccy == 'CNY':
-            r = rates.get(to_ccy)
-            return 1.0 / r if r else None
-        # 交叉汇率（如 USD->HKD）：经 CNY 中转
-        r_from = rates.get(from_ccy)
-        r_to = rates.get(to_ccy)
-        return r_from / r_to if r_from and r_to else None
-    except Exception:
-        return None
+    """兼容旧调用名，实际逻辑已收敛到 services.fx.get_fx_rate。"""
+    return get_fx_rate(from_ccy, to_ccy)
 
 
 @router.get('/valuation')
@@ -782,8 +761,7 @@ def get_valuation(code: str = Query(...)):
 def _stock_year_start_price(code: str):
     """个股今年第一个交易日（或去年末）收盘价，用于 YTD。结果缓存 12h。"""
     import datetime
-    from app.api.portfolio import _auto_complete_code
-    full_code = _auto_complete_code(code)
+    full_code = normalize_code(code)
     cache_key = 'ysp:%s' % full_code
     cached = _kline_cache.get(cache_key)
     if cached and time.time() - cached[0] < 12 * 3600:
@@ -1047,10 +1025,9 @@ def _compute_ytd(this_year):
 
 
 def _get_exchange_rates_public():
-    """复用 portfolio 模块的汇率逻辑。"""
-    from app.api.portfolio import _get_exchange_rates
+    """兼容旧调用名，实际逻辑已收敛到 services.fx.get_exchange_rates。"""
     try:
-        return _get_exchange_rates()
+        return get_exchange_rates()
     except Exception:
         return {'USD': 7.2, 'HKD': 0.92, 'CNY': 1.0}
 

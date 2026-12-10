@@ -6,6 +6,12 @@ import requests
 from app.core.database import SessionLocal
 from app.models.models import Company
 from app.tasks.scheduler import update_company_data
+from app.domain.securities import normalize_code, detect_market, detect_currency
+
+# 兼容旧内部调用名（行为收敛到 domain.securities）
+_auto_complete_code = normalize_code
+_detect_market = detect_market
+_detect_currency = detect_currency
 
 router = APIRouter()
 
@@ -13,45 +19,6 @@ router = APIRouter()
 class CompanyCreate(BaseModel):
     code: str
     name: str = ''
-
-
-def _auto_complete_code(code: str) -> str:
-    """自动补全股票代码后缀。"""
-    c = code.strip().upper()
-    valid_suffixes = ['.SH', '.SZ', '.BJ', '.HK', '.O', '.N', '.A']
-    if any(c.endswith(s) for s in valid_suffixes):
-        return c
-    if c.isdigit():
-        if c.startswith(('600', '601', '603', '605', '688')):
-            return c + '.SH'
-        if c.startswith(('000', '001', '002', '003', '300', '301')):
-            return c + '.SZ'
-        if c.startswith(('430', '83', '87', '88', '92')):
-            return c + '.BJ'
-        if c.startswith('0') or c.startswith('8') or (1 <= len(c) <= 5):
-            return c + '.HK'
-        return c + '.SZ'
-    if c.isalpha():
-        return c + '.O'
-    return c
-
-
-def _detect_market(code: str) -> str:
-    c = code.upper()
-    if c.endswith('.HK'):
-        return '港股'
-    if c.endswith('.O') or c.endswith('.N') or c.endswith('.A'):
-        return '美股'
-    return 'A股'
-
-
-def _detect_currency(code: str) -> str:
-    c = code.upper()
-    if c.endswith('.HK'):
-        return 'HKD'
-    if c.endswith('.O') or c.endswith('.N') or c.endswith('.A'):
-        return 'USD'
-    return 'CNY'
 
 
 def _search_stock_name(code: str) -> tuple:
