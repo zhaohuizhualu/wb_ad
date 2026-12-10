@@ -14,6 +14,10 @@ class PortfolioRepository:
     def list_all(self) -> list:
         return self.db.query(PortfolioPosition).order_by(PortfolioPosition.id.desc()).all()
 
+    def list_chronological(self) -> list:
+        """按建仓顺序返回（YTD/透视盈余的明细顺序依赖它）。"""
+        return self.db.query(PortfolioPosition).order_by(PortfolioPosition.id.asc()).all()
+
     def list_for_summary(self) -> list:
         return (
             self.db.query(PortfolioPosition)

@@ -68,6 +68,18 @@ def client(app_module):
     return TestClient(app_module.app)
 
 
+@pytest.fixture
+def db_session():
+    """直连测试库的会话，用于准备前置数据（避免绕经 API）。"""
+    from app.core.database import SessionLocal
+
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
 @pytest.fixture(autouse=True)
 def isolated_db():
     reset_db()
