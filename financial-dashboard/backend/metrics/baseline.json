@@ -1,16 +1,14 @@
 {
   "scope": "app",
   "totals": {
-    "files": 50,
-    "loc": 3561,
-    "functions": 242
+    "files": 53,
+    "loc": 3614,
+    "functions": 247
   },
   "structure": {
-    "max_file_loc": 480,
-    "max_file": "app/infra/financials.py",
-    "files_over_400": [
-      "app/infra/financials.py"
-    ],
+    "max_file_loc": 314,
+    "max_file": "app/services/valuation.py",
+    "files_over_400": [],
     "files_over_200": [
       "app/infra/financials.py",
       "app/infra/fundamentals.py",
@@ -18,40 +16,42 @@
       "app/services/valuation.py"
     ],
     "max_function_complexity": 28,
-    "max_function": "app/infra/financials.py::_get_a_share_data",
+    "max_function": "app/infra/financials_a_share.py::fetch_a_share",
     "functions_over_15": [
-      "app/infra/financials.py::_get_a_share_data",
-      "app/infra/financials.py::_get_hk_data",
+      "app/infra/financials_a_share.py::fetch_a_share",
+      "app/infra/financials_hk.py::fetch_hk",
       "app/infra/financials.py::get_quarterly_metrics",
-      "app/infra/fundamentals.py::_fetch_us",
-      "app/domain/pnl.py::summarize_portfolio",
-      "app/infra/financials.py::_build_annual_cashflow",
       "app/infra/fundamentals.py::_fetch_a_share",
-      "app/infra/screener_source.py::fetch_all_years"
+      "app/infra/fundamentals.py::_fetch_us",
+      "app/infra/screener_source.py::fetch_all_years",
+      "app/infra/financials.py::_build_annual_cashflow"
     ],
-    "average_complexity": 3.58
+    "average_complexity": 3.56
   },
   "files": {
-    "app/infra/financials.py": 480,
-    "app/services/valuation.py": 309,
+    "app/services/valuation.py": 314,
+    "app/infra/financials.py": 286,
     "app/infra/market_data.py": 286,
-    "app/infra/fundamentals.py": 204,
+    "app/infra/fundamentals.py": 206,
     "app/models/models.py": 165,
     "app/domain/pnl.py": 144,
     "app/infra/kline.py": 144,
     "app/services/company_data.py": 140,
-    "app/infra/screener_source.py": 130,
+    "app/infra/screener_source.py": 135,
+    "app/infra/financials_a_share.py": 103,
     "app/services/screener.py": 100,
     "app/repositories/metrics.py": 99,
     "app/api/closed_positions.py": 92,
     "app/services/portfolio.py": 85,
-    "app/domain/securities.py": 74,
+    "app/domain/securities.py": 83,
     "app/services/closed_positions.py": 68,
     "app/services/metrics.py": 65,
+    "app/infra/financials_hk.py": 62,
     "app/services/companies.py": 58,
     "app/services/fx.py": 56,
     "app/core/config.py": 54,
     "app/services/decision_logs.py": 54,
+    "app/infra/financials_us.py": 52,
     "app/api/portfolio.py": 50,
     "app/tasks/scheduler.py": 49,
     "app/domain/screening.py": 44,
@@ -61,6 +61,7 @@
     "app/api/dividends.py": 40,
     "app/core/database.py": 40,
     "app/domain/valuation.py": 33,
+    "app/infra/common.py": 32,
     "app/services/business_updates.py": 32,
     "app/services/dividends.py": 32,
     "app/api/data_refresh.py": 29,
@@ -68,7 +69,6 @@
     "app/repositories/decision_log.py": 28,
     "app/repositories/dividend.py": 28,
     "app/api/valuation.py": 23,
-    "app/infra/common.py": 23,
     "app/domain/errors.py": 22,
     "app/api/companies.py": 19,
     "app/api/metrics.py": 18,
@@ -83,5 +83,5 @@
     "app/domain/__init__.py": 1,
     "app/api/__init__.py": 0
   },
-  "generated_at": "2026-12-10T03:55:13+00:00"
+  "generated_at": "2026-12-10T06:45:49+00:00"
 }

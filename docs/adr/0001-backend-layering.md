@@ -46,8 +46,9 @@ api (路由/控制器)  ──►  services (用例/外部服务)  ──►  do
 
 - 正面：依赖方向明确；纯函数可单测（`tests/test_securities.py`、`tests/test_fx.py`）；
   重复逻辑单一来源；后续拆分 valuation 有安全网。
-- 负面/债务：`infra/financials.py` 仍是单文件 480 行、`_get_a_share_data` 圈复杂度 28，
-  且缺解析层单测；拆分前必须先补固定报文测试（见 ADR 0002 待办）。
+- 负面/债务：`infra/financials.py` 的三套市场适配器已于 R5 拆出
+  （a_share / hk / us 三个模块）；最高圈复杂度 28 移至
+  `financials_a_share.py::fetch_a_share`，已有 51 条固定报文测试守着。
 - 验证方式：每阶段 `pytest` 全绿 + `import main` 路由数不变（当前 39）。
 
 ## 测试

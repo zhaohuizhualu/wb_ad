@@ -45,7 +45,7 @@ services   用例编排：组合 repo / infra / domain，抛领域错误。不 i
 | `api/` | 11 个模块，仅声明路由 | 合计 495 行，单文件 ≤126 |
 | `services/` | 用例：portfolio / valuation / screener / companies / company_data / metrics / business_updates / dividends / decision_logs / closed_positions / fx | 单文件 ≤373 |
 | `repositories/` | 7 个模块：portfolio / closed_position / dividend / decision_log / company / metrics / kline_cache | 单文件 ≤60 |
-| `infra/` | market_data / fundamentals / kline / screener_source / financials / common | 单文件 ≤480 |
+| `infra/` | market_data / fundamentals / kline / screener_source / financials(+_a_share/_hk/_us) / common | 单文件 ≤314 |
 | `domain/` | securities / pnl / valuation / screening / metrics / errors | 单文件 ≤177 |
 | `tasks/` | 只注册定时任务并调用 service | 61 行 |
 
@@ -62,14 +62,16 @@ services   用例编排：组合 repo / infra / domain，抛领域错误。不 i
   「改上游解析」与「改业务规则」不再互相干扰。
 - 负面/债务：
   1. 文件数与间接层增加，简单 CRUD 也要跨 3 个文件（这是分层成本，接受）。
-  2. `infra/financials.py`（财报解析）仍有 480 行、单函数圈复杂度 28。
-     解析层测试已补（`tests/test_financials_parsing.py`，51 条固定报文，
-     10 个变异点全部捕获），**拆分的前置条件已满足**，可以按 A股/HK/US 三条支路切开。
+  2. `infra/financials.py` 已于 R5 按 A股/HK/US 拆成三个适配器模块，
+     门面 `EastMoneyFetcher` 接口不变；**超 400 行的文件由 1 个降为 0 个**，
+     最大文件从 480 行降到 314 行（`services/valuation.py`）。
+     剩余最高圈复杂度 28 在 `financials_a_share.py::fetch_a_share`，
+     由 51 条固定报文测试守着，可后续按报表类型再细分。
 - 未纳入本轮：前端（`portfolio/page.tsx` 1311 行）与深色模式的语义 token 化，见 ADR 0005。
 
 ## 门禁
 
-- `pytest` 全绿（235 条）。
+- `pytest` 全绿（242 条）。
 - `scripts/metrics.py --check`：最大文件行数、最高圈复杂度、超限文件数不得回退。
 - 路由快照 `tests/test_api_surface.py`：39 条路由，增删必须显式改快照。
 

@@ -1,6 +1,6 @@
 """东财财报解析契约测试（固定报文）。
 
-覆盖 `app/infra/financials.py` 的三条市场路径：
+覆盖 `app/infra/financials.py` 门面与其三条市场适配器路径：
 
 - A 股：利润表取自 `A_SHARE_URL`，现金流量表取自 `DATA_URL`，季报为**累计**口径
 - 港股：`RPT_HKF10_FN_MAININDICATOR` + `RPT_HKSK_FN_CASHFLOW`，只有年报与中报
@@ -21,7 +21,6 @@
 
 import pytest
 
-from app.infra import financials
 from app.infra.financials import EastMoneyFetcher
 
 
@@ -39,7 +38,9 @@ class _FakeResponse:
 @pytest.fixture
 def fetcher(monkeypatch):
     """带 sleep 屏蔽的 fetcher。构造 Session 不会发请求，可安全实例化。"""
-    monkeypatch.setattr(financials.time, "sleep", lambda *_: None)
+    # 直接 patch time 模块本身：sleep 调用分布在 financials / _a_share / _hk / _us
+    # 四个模块里，按模块属性打补丁会随拆分失效。
+    monkeypatch.setattr("time.sleep", lambda *_: None)
     return EastMoneyFetcher()
 
 

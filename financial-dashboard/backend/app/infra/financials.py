@@ -3,16 +3,19 @@
 放在 infra 的原因：本模块只做「取外部数据 + 按市场口径归一」，不含业务决策。
 上游字段名、口径差异（A股累计/美股单季/港股半年）全部封闭在此。
 
-已知债务：单文件 480 行、`_get_a_share_data` 圈复杂度 28，且缺少解析层单测。
-拆分前必须先为该函数补固定报文测试（见 ADR 0002 待办）。
+三套市场适配器已拆到 financials_a_share / financials_hk / financials_us，
+本模块保留 EastMoneyFetcher 门面与通用指标计算，外部依赖的接口不变。
+各适配器接收 fetcher 实例，因此测试原有的 session.get / _request patch 点仍有效。
 """
 
-import re
-import time
 from typing import Dict, Any, List
 
 import requests
 from loguru import logger
+
+from app.infra.financials_a_share import fetch_a_share
+from app.infra.financials_hk import fetch_hk
+from app.infra.financials_us import fetch_us
 
 
 class EastMoneyFetcher:
@@ -176,239 +179,18 @@ class EastMoneyFetcher:
     # A 股
     # ------------------------------------------------------------------
     def _get_a_share_data(self, stock_code):
-        result = {
-            "income": {},
-            "cashflow": {},
-            "income_quarter": {},
-            "quarter_mode": "cumulative",
-            "currency": "CNY",
-        }
-
-        # 利润表（年报+季报）
-        try:
-            params = {
-                "type": "RPT_F10_FINANCE_MAINFINADATA",
-                "sty": "ALL",
-                "filter": '(SECUCODE="%s")' % stock_code,
-                "p": 1,
-                "ps": 200,
-                "sr": "-1",
-                "st": "REPORT_DATE",
-                "source": "HSF10",
-                "client": "PC"
-            }
-            resp = self.session.get(self.A_SHARE_URL, params=params, timeout=30)
-            if resp.status_code == 200:
-                data = resp.json()
-                if data.get('result') and data['result'].get('data'):
-                    for item in data['result']['data']:
-                        report_date = item.get('REPORT_DATE', '')
-                        report_type = item.get('REPORT_TYPE', '')
-                        if not report_date or len(report_date) < 4:
-                            continue
-                        year = int(report_date[:4])
-                        if year < 2015:
-                            continue
-                        if report_type == '年报':
-                            revenue = item.get('TOTALOPERATEREVE')
-                            gross_profit = item.get('MLR')
-                            net_profit = item.get('PARENTNETPROFIT') or item.get('NETPROFIT')
-                            cost = None
-                            if revenue and gross_profit:
-                                try:
-                                    cost = float(revenue) - float(gross_profit)
-                                except Exception:
-                                    pass
-                            result['income'][year] = {
-                                '营业收入': revenue,
-                                '营业成本': cost,
-                                '毛利润': gross_profit,
-                                '归属于母公司股东的净利润': net_profit,
-                            }
-                        elif report_type in ['一季报', '中报', '三季报']:
-                            qmap = {'一季报': '1', '中报': '2', '三季报': '3'}
-                            quarter_key = "%sQ%s" % (year, qmap[report_type])
-                            revenue = item.get('TOTALOPERATEREVE')
-                            gross_profit = item.get('MLR')
-                            net_profit = item.get('PARENTNETPROFIT') or item.get('NETPROFIT')
-                            result['income_quarter'][quarter_key] = {
-                                'year': year,
-                                'quarter': report_type,
-                                'revenue': self._number(revenue),
-                                'gross_profit': self._number(gross_profit),
-                                'net_profit': self._number(net_profit),
-                                'date': report_date
-                            }
-            time.sleep(1)
-        except Exception as e:
-            logger.error("获取利润表失败: {}", e)
-
-        # 现金流量表（年报）
-        try:
-            params = {
-                "reportName": "RPT_DMSK_FN_CASHFLOW",
-                "columns": "ALL",
-                "filter": '(SECUCODE="%s")' % stock_code,
-                "pageNumber": 1,
-                "pageSize": 200,
-                "sortColumns": "REPORT_DATE",
-                "sortTypes": "-1"
-            }
-            resp = self.session.get(self.DATA_URL, params=params, timeout=30)
-            if resp.status_code == 200:
-                data = resp.json()
-                if data.get('result') and data['result'].get('data'):
-                    year_data = {}
-                    for item in data['result']['data']:
-                        report_date = item.get('REPORT_DATE', '')
-                        if report_date and len(report_date) >= 4:
-                            year = int(report_date[:4])
-                            if year >= 2015:
-                                if year not in year_data or report_date > year_data[year]['date']:
-                                    year_data[year] = {'date': report_date, 'item': item}
-                    for year, value in year_data.items():
-                        item = value['item']
-                        result['cashflow'][year] = {
-                            '经营活动产生的现金流量净额': item.get('NETCASH_OPERATE'),
-                            '购建固定资产、无形资产和其他长期资产支付的现金': item.get('CONSTRUCT_LONG_ASSET') or item.get('BUY_FIXED_ASSET'),
-                        }
-            time.sleep(1)
-        except Exception as e:
-            logger.error("获取现金流量表失败: {}", e)
-
-        return result
+        return fetch_a_share(self, stock_code)
 
     # ------------------------------------------------------------------
     # 港股（年报 + 中报）
     # ------------------------------------------------------------------
     def _get_hk_data(self, stock_code):
-        result = {
-            "income": {},
-            "cashflow": {},
-            "income_quarter": {},
-            "quarter_mode": "half_year",
-            "currency": "HKD",
-        }
-
-        rows = self._request("RPT_HKF10_FN_MAININDICATOR", stock_code, page_size=200)
-        annual_rows = {}
-        interim_rows = {}
-        for row in rows:
-            report_date = row.get("REPORT_DATE") or ""
-            if len(report_date) < 4:
-                continue
-            year = int(report_date[:4])
-            if year < 2015:
-                continue
-            date_type = row.get("DATE_TYPE_CODE")
-            report_type = row.get("REPORT_TYPE") or ""
-            if date_type == "001" or "年报" in report_type:
-                # 同财年多份（重述/更正）按日期取最新，见 ADR 0004 缺陷 4
-                annual_rows[year] = max(annual_rows.get(year, {}), row, key=lambda r: r.get("REPORT_DATE") or "")
-            elif date_type == "002" or "中报" in report_type:
-                interim_rows[year] = row
-
-        for year, row in annual_rows.items():
-            result["income"][year] = {
-                "营业收入": row.get("OPERATE_INCOME"),
-                "毛利润": row.get("GROSS_PROFIT"),
-                "归属于母公司股东的净利润": row.get("HOLDER_PROFIT"),
-            }
-
-        for year in sorted(set(annual_rows.keys()) | set(interim_rows.keys())):
-            interim = interim_rows.get(year)
-            annual = annual_rows.get(year)
-
-            if interim:
-                self._append_period(
-                    result, "%sH1" % year, year, "上半年",
-                    interim.get("OPERATE_INCOME"),
-                    interim.get("GROSS_PROFIT"),
-                    interim.get("HOLDER_PROFIT"),
-                    "half_year",
-                )
-
-            if interim and annual:
-                self._append_period(
-                    result, "%sH2" % year, year, "下半年",
-                    self._diff(annual.get("OPERATE_INCOME"), interim.get("OPERATE_INCOME")),
-                    self._diff(annual.get("GROSS_PROFIT"), interim.get("GROSS_PROFIT")),
-                    self._diff(annual.get("HOLDER_PROFIT"), interim.get("HOLDER_PROFIT")),
-                    "half_year",
-                )
-
-        time.sleep(1)
-
-        cashflow_rows = self._request("RPT_HKSK_FN_CASHFLOW", stock_code, page_size=500)
-        if cashflow_rows:
-            result["currency"] = self._currency_code(cashflow_rows[0].get("CURRENCY"), "HKD")
-        result["cashflow"] = self._build_annual_cashflow(
-            cashflow_rows, ("005005", "005007")
-        )
-        time.sleep(1)
-
-        return result
+        return fetch_hk(self, stock_code)
 
     # ------------------------------------------------------------------
     # 美股（单季度）
-    # ------------------------------------------------------------------
     def _get_us_data(self, stock_code):
-        result = {
-            "income": {},
-            "cashflow": {},
-            "income_quarter": {},
-            "quarter_mode": "single",
-            "currency": "USD",
-        }
-
-        rows = self._request("RPT_USF10_FN_GMAININDICATOR", stock_code, page_size=500)
-        if rows:
-            result["currency"] = self._currency_code(
-                rows[0].get("CURRENCY") or rows[0].get("CURRENCY_ABBR"), "USD"
-            )
-
-        for row in rows:
-            report_type = row.get("REPORT_TYPE") or ""
-            # 美股财年可能与自然年不同（如英伟达 FY 截止 1 月），
-            # 必须从 REPORT_TYPE 提取年份，而非 REPORT_DATE。
-            # REPORT_TYPE 格式: "2025/FY", "2026/Q1", "2026/Q2" 等
-            type_year_match = re.match(r"^(\d{4})/", report_type)
-            if not type_year_match:
-                continue
-            year = int(type_year_match.group(1))
-            if year < 2015:
-                continue
-
-            if row.get("DATE_TYPE_CODE") == "001" or report_type.endswith("/FY"):
-                result["income"][year] = {
-                    "营业收入": row.get("OPERATE_INCOME"),
-                    "毛利润": row.get("GROSS_PROFIT"),
-                    "归属于母公司股东的净利润": row.get("PARENT_HOLDER_NETPROFIT"),
-                }
-                continue
-
-            match = re.match(r"^\d{4}/Q([1-4])$", report_type)
-            if not match:
-                continue
-            quarter = int(match.group(1))
-            self._append_period(
-                result, "%sQ%s" % (year, quarter), year,
-                self._quarter_name(quarter),
-                row.get("OPERATE_INCOME"),
-                row.get("GROSS_PROFIT"),
-                row.get("PARENT_HOLDER_NETPROFIT"),
-                "quarter",
-            )
-
-        time.sleep(1)
-
-        cashflow_rows = self._request("RPT_USSK_FN_CASHFLOW", stock_code, page_size=500)
-        result["cashflow"] = self._build_annual_cashflow(
-            cashflow_rows, ("005002", "005004")
-        )
-        time.sleep(1)
-
-        return result
+        return fetch_us(self, stock_code)
 
     # ------------------------------------------------------------------
     # 年度指标
