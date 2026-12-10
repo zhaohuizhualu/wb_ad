@@ -10,135 +10,18 @@ import {
   Dividend,
   PortfolioSummary,
 } from '@/lib/api'
+import { formatNumber, getMarketCurrency, getMarketRate } from '@/lib/portfolio-format'
+import DividendRow from '@/components/dividends/DividendRow'
 
 const MARKET_ORDER = ['A股', '港股', '美股']
 
-function getMarketCurrency(market: string): string {
-  if (market === '港股') return 'HK$'
-  if (market === '美股') return 'US$'
-  return '¥'
-}
-
-function getMarketRate(market: string, summary: PortfolioSummary | null): number {
-  if (!summary?.exchange_rates) return 1.0
-  if (market === '港股') return summary.exchange_rates.HKD_CNY || 1.0
-  if (market === '美股') return summary.exchange_rates.USD_CNY || 1.0
-  return 1.0
-}
-
-function fmtNum(v: number | null | undefined, digits = 2): string {
-  if (v === null || v === undefined) return '-'
-  return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-}
-
-function profitColor(v: number | null | undefined): string {
-  if (v === null || v === undefined) return 'text-gray-400'
-  return v >= 0 ? 'text-red-600' : 'text-green-600'
-}
-
-/** 单条股息行（含行内编辑） */
-function DividendRow({
-  item,
-  onDelete,
-  onUpdate,
-}: {
-  item: Dividend
-  onDelete: (id: number) => void
-  onUpdate: (id: number, data: Partial<Dividend>) => Promise<void>
-}) {
-  const [editing, setEditing] = useState(false)
-  const [shares, setShares] = useState(String(item.shares ?? ''))
-  // 编辑态录入的是「到账金额」，每股股息（税后）由 total/shares 反推展示
-  const [total, setTotal] = useState(item.total !== null ? String(item.total) : '')
-  const [payDate, setPayDate] = useState(item.pay_date?.slice(0, 10) || '')
-  const [notes, setNotes] = useState(item.notes || '')
-  const [saving, setSaving] = useState(false)
-
-  const cs = getMarketCurrency(item.market)
-
-  const handleSave = async () => {
-    setSaving(true)
-    try {
-      const sharesNum = parseFloat(shares) || 0
-      const totalNum = parseFloat(total)
-      // 存库口径：dividend_per_share = 到账金额 / 数量
-      const dps = totalNum && sharesNum > 0 ? totalNum / sharesNum : undefined
-      await onUpdate(item.id, {
-        shares: sharesNum,
-        dividend_per_share: dps,
-        pay_date: payDate || undefined,
-        notes,
-      })
-      setEditing(false)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  if (editing) {
-    const sharesNum = parseFloat(shares) || 0
-    const totalNum = parseFloat(total) || 0
-    const dpsDerived = sharesNum > 0 && totalNum > 0 ? totalNum / sharesNum : null
-    return (
-      <tr className="bg-blue-50/50">
-        <td className="whitespace-nowrap px-3 py-2 text-sm font-medium text-gray-900">
-          {item.name} <span className="text-xs text-gray-400">{item.code}</span>
-        </td>
-        <td className="px-3 py-2 text-right">
-          <input type="number" value={shares} onChange={(e) => setShares(e.target.value)} step="1" min="0"
-            className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none" />
-        </td>
-        <td className="px-3 py-2 text-right">
-          {/* 到账金额：券商记录的原始数据 */}
-          <input type="number" value={total} onChange={(e) => setTotal(e.target.value)} step="0.01" min="0"
-            placeholder="到账金额"
-            className="w-28 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none" />
-        </td>
-        <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-500">
-          {cs}{fmtNum(dpsDerived, 4)}
-          <span className="ml-1 text-[10px] text-gray-400">← 反推</span>
-        </td>
-        <td className="px-3 py-2">
-          <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)}
-            className="rounded border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none" />
-        </td>
-        <td className="px-3 py-2">
-          <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)}
-            className="w-full min-w-32 rounded border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none" />
-        </td>
-        <td className="whitespace-nowrap px-3 py-2 text-center">
-          <button onClick={handleSave} disabled={saving}
-            className="text-xs font-medium text-blue-600 hover:underline disabled:opacity-50">
-            {saving ? '...' : '保存'}
-          </button>
-          <button onClick={() => setEditing(false)} className="ml-2 text-xs text-gray-500 hover:underline">
-            取消
-          </button>
-        </td>
-      </tr>
-    )
-  }
-
-  return (
-    <tr className="hover:bg-gray-50">
-      <td className="whitespace-nowrap px-3 py-2 text-sm font-medium text-gray-900">
-        {item.name} <span className="text-xs text-gray-400">{item.code}</span>
-      </td>
-      <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-700">{fmtNum(item.shares, 0)}</td>
-      <td className="whitespace-nowrap px-3 py-2 text-right text-sm font-semibold text-red-700">{cs}{fmtNum(item.total)}</td>
-      <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-500" title="到账金额 ÷ 数量">
-        {cs}{fmtNum(item.dividend_per_share, 4)}
-      </td>
-      <td className="whitespace-nowrap px-3 py-2 text-sm text-gray-700">{item.pay_date?.slice(0, 10) || '-'}</td>
-      <td className="max-w-48 truncate px-3 py-2 text-sm text-gray-600" title={item.notes || ''}>{item.notes || '-'}</td>
-      <td className="whitespace-nowrap px-3 py-2 text-center">
-        <button onClick={() => setEditing(true)} className="text-xs text-blue-600 hover:underline">编辑</button>
-        <button onClick={() => onDelete(item.id)} className="ml-2 text-xs text-red-500 hover:underline">删除</button>
-      </td>
-    </tr>
-  )
-}
-
+/**
+ * 股息收入面板。
+ *
+ * 按市场分组、各自币种展示，同时给出折算人民币的合计。折算用的是
+ * portfolio summary 里的汇率——与持仓页共用同一来源，避免两页对同一笔
+ * 股息给出不同的换算结果。
+ */
 export default function DividendPanel() {
   const [items, setItems] = useState<Dividend[]>([])
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
@@ -210,7 +93,7 @@ export default function DividendPanel() {
     await load()
   }
 
-  const handleUpdate = async (id: number, data: any) => {
+  const handleUpdate = async (id: number, data: Partial<Dividend>) => {
     await updateDividend(id, data)
     await load()
   }
@@ -242,8 +125,6 @@ export default function DividendPanel() {
       </div>
 
       {/* 添加表单（合计卡片已移至页面顶部「股息」总览区） */}
-
-      {/* 添加表单 */}
       {showForm && (
         <form onSubmit={handleAdd} className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-6">
@@ -322,9 +203,9 @@ export default function DividendPanel() {
                 <h3 className="text-base font-bold text-gray-900">{market} 股息</h3>
                 <div className="flex items-center gap-4 text-sm">
                   <span className="text-gray-500">
-                    合计: <span className="font-semibold text-red-700">{cs}{fmtNum(marketTotal)}</span>
+                    合计: <span className="font-semibold text-red-700">{cs}{formatNumber(marketTotal)}</span>
                     {market !== 'A股' && (
-                      <span className="ml-2 text-xs text-gray-400">≈ ¥{fmtNum(marketTotalCny)}</span>
+                      <span className="ml-2 text-xs text-gray-400">≈ ¥{formatNumber(marketTotalCny)}</span>
                     )}
                   </span>
                   <span className="text-gray-400">{list.length} 条</span>

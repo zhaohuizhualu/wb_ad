@@ -2,34 +2,24 @@
 
 import { useState } from 'react'
 import { ScreenerResult, screenStocks } from '@/lib/api'
-import CompanyLogo from '@/components/CompanyLogo'
+import ScreenerResults from '@/components/screener/ScreenerResults'
+import {
+  SCREENER_MARKETS,
+  GROSS_MARGIN_OPTIONS,
+  NET_MARGIN_OPTIONS,
+  REVENUE_YOY_OPTIONS,
+  CURRENT_YEAR,
+  DEFAULT_FILTERS,
+} from '@/lib/screener-options'
 
-const MARKETS = ['A股', '港股', '美股']
-
-// 毛利率：10%~100%，等分十档
-const GROSS_MARGIN_OPTIONS = Array.from({ length: 10 }, (_, i) => 10 + i * 10)
-
-// 净利率：5%~50%，等分十档
-const NET_MARGIN_OPTIONS = Array.from({ length: 10 }, (_, i) => {
-  const v = 5 + i * 4.5
-  return Math.round(v * 10) / 10
-})
-
-// 营收同比：5%~50%，等分十档
-const REVENUE_YOY_OPTIONS = Array.from({ length: 10 }, (_, i) => {
-  const v = 5 + i * 4.5
-  return Math.round(v * 10) / 10
-})
-
-const CURRENT_YEAR = new Date().getFullYear()
 
 export default function ScreenerPage() {
-  const [market, setMarket] = useState('A股')
-  const [startYear, setStartYear] = useState(2015)
-  const [endYear, setEndYear] = useState<string>('')
-  const [grossMargin, setGrossMargin] = useState('10')
-  const [netMargin, setNetMargin] = useState('5')
-  const [revenueYoy, setRevenueYoy] = useState('5')
+  const [market, setMarket] = useState<string>(DEFAULT_FILTERS.market)
+  const [startYear, setStartYear] = useState(DEFAULT_FILTERS.startYear)
+  const [endYear, setEndYear] = useState<string>(DEFAULT_FILTERS.endYear)
+  const [grossMargin, setGrossMargin] = useState(DEFAULT_FILTERS.grossMargin)
+  const [netMargin, setNetMargin] = useState(DEFAULT_FILTERS.netMargin)
+  const [revenueYoy, setRevenueYoy] = useState(DEFAULT_FILTERS.revenueYoy)
 
   const [results, setResults] = useState<ScreenerResult[]>([])
   const [loading, setLoading] = useState(false)
@@ -67,12 +57,12 @@ export default function ScreenerPage() {
   }
 
   const handleReset = () => {
-    setMarket('A股')
-    setStartYear(2015)
-    setEndYear('')
-    setGrossMargin('10')
-    setNetMargin('5')
-    setRevenueYoy('5')
+    setMarket(DEFAULT_FILTERS.market)
+    setStartYear(DEFAULT_FILTERS.startYear)
+    setEndYear(DEFAULT_FILTERS.endYear)
+    setGrossMargin(DEFAULT_FILTERS.grossMargin)
+    setNetMargin(DEFAULT_FILTERS.netMargin)
+    setRevenueYoy(DEFAULT_FILTERS.revenueYoy)
     setResults([])
     setSearched(false)
     setError('')
@@ -105,7 +95,7 @@ export default function ScreenerPage() {
                 onChange={(e) => setMarket(e.target.value)}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
-                {MARKETS.map((m) => (
+                {SCREENER_MARKETS.map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>
@@ -248,88 +238,7 @@ export default function ScreenerPage() {
 
         {/* 结果区域 */}
         {searched && !loading && !error && (
-          <div className="mt-8">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900">
-                筛选结果
-              </h2>
-              <span className="text-sm text-gray-500">
-                {resultMsg}
-              </span>
-            </div>
-
-            {results.length === 0 ? (
-              <div className="rounded-xl border border-gray-100 bg-white py-16 text-center text-gray-500 shadow-sm">
-                没有找到符合条件的股票
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-gray-100 bg-gray-50">
-                    <tr>
-                      <th className="px-4 py-3 font-medium text-gray-600">#</th>
-                      <th className="px-4 py-3 font-medium text-gray-600">公司名称</th>
-                      <th className="px-4 py-3 font-medium text-gray-600">股票代码</th>
-                      <th className="px-4 py-3 font-medium text-gray-600">数据年份</th>
-                      <th className="px-4 py-3 font-medium text-gray-600">年数</th>
-                      <th className="px-4 py-3 font-medium text-gray-600">
-                        <span className="text-red-600">毛利率</span>均值
-                      </th>
-                      <th className="px-4 py-3 font-medium text-gray-600">
-                        <span className="text-red-600">净利率</span>均值
-                      </th>
-                      <th className="px-4 py-3 font-medium text-gray-600">
-                        <span className="text-red-600">营收同比</span>均值
-                      </th>
-                      <th className="px-4 py-3 font-medium text-gray-600">操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((item, idx) => (
-                      <tr
-                        key={item.code}
-                        className="border-b border-gray-50 transition hover:bg-blue-50/50"
-                      >
-                        <td className="px-4 py-3 text-gray-400">{idx + 1}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <CompanyLogo name={item.name} logoUrl="" />
-                            <span className="font-medium text-gray-900">{item.name}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-gray-600 font-mono">{item.code}</td>
-                        <td className="px-4 py-3 text-gray-600">{item.year_range}</td>
-                        <td className="px-4 py-3 text-gray-600">{item.year_count}</td>
-                        <td className="px-4 py-3">
-                          <span className="font-semibold text-red-600">
-                            {item.avg_gross_margin !== null ? item.avg_gross_margin + '%' : '-'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="font-semibold text-red-600">
-                            {item.avg_net_margin !== null ? item.avg_net_margin + '%' : '-'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="font-semibold text-red-600">
-                            {item.avg_revenue_yoy !== null ? item.avg_revenue_yoy + '%' : '-'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <a
-                            href={'/company/' + item.code}
-                            className="text-blue-600 hover:underline"
-                          >
-                            查看详情 →
-                          </a>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          <ScreenerResults results={results} message={resultMsg} />
         )}
 
         {/* 加载中 */}
