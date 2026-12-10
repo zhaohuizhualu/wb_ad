@@ -1,3 +1,124 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ============================================================
+   主题变量
+   gray 色阶：浅色为 Tailwind 原始灰阶，深色整体反转为「 slate 冷灰」，
+   使 bg-gray-50（页面底）、text-gray-900（主文字）等自动适配。
+   ============================================================ */
+:root {
+  --gray-50: 249 250 251;
+  --gray-100: 243 244 246;
+  --gray-200: 229 231 235;
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --gray-600: 75 85 99;
+  --gray-700: 55 65 81;
+  --gray-800: 31 41 55;
+  --gray-900: 17 24 39;
+
+  color-scheme: light;
+}
+
+.dark {
+  --gray-50: 15 23 42;    /* 页面底色 */
+  --gray-100: 30 41 59;   /* 卡片内层 / tab 底 */
+  --gray-200: 51 65 85;   /* 边框 / 分隔线 */
+  --gray-300: 71 85 105;
+  --gray-400: 100 116 139;
+  --gray-500: 148 163 184; /* 次要文字 */
+  --gray-600: 203 213 225;
+  --gray-700: 226 232 240;
+  --gray-800: 241 245 249;
+  --gray-900: 248 250 252; /* 主文字 */
+
+  color-scheme: dark;
+}
+
+/* 页面基础：深色下设置整体背景与文字，兜住未显式设色的区域 */
+html.dark body {
+  background-color: rgb(var(--gray-50));
+  color: rgb(var(--gray-900));
+}
+
+/* ============================================================
+   白色卡片：white 不参与变量化（需保留按钮上的 text-white），
+   因此单独把 bg-white 覆盖为深色卡片底。
+   ============================================================ */
+.dark .bg-white {
+  background-color: #1e293b;
+}
+
+/* 决策日志筛选按钮选中态 bg-gray-800 + text-white：gray 变量反转后会变浅，
+   这里恢复为深色底，保证白字可读。 */
+.dark .bg-gray-800 {
+  background-color: #334155;
+}
+
+/* ============================================================
+   彩色浅背景（提示框 / 标签）：反转为深色底
+   ============================================================ */
+.dark .bg-blue-50 { background-color: #17253f; }
+.dark .bg-blue-100 { background-color: #1b3358; }
+.dark .bg-blue-200 { background-color: #1e3a5f; }
+.dark .bg-red-50 { background-color: #3a1c22; }
+.dark .bg-red-100 { background-color: #4a2027; }
+.dark .bg-green-50 { background-color: #142d22; }
+.dark .bg-green-100 { background-color: #19382b; }
+.dark .bg-purple-50 { background-color: #2a1f45; }
+.dark .bg-purple-100 { background-color: #362a56; }
+.dark .bg-amber-50 { background-color: #3a2a12; }
+.dark .bg-orange-100 { background-color: #3d2710; }
+
+/* ============================================================
+   彩色文字：深色下调亮，保证在深底上的对比度
+   （涨=红、跌=绿，遵循国内习惯，仅提亮度不改色相）
+   ============================================================ */
+.dark .text-blue-500 { color: #93c5fd; }
+.dark .text-blue-600 { color: #7cb0ff; }
+.dark .text-blue-700 { color: #93c5fd; }
+.dark .text-blue-800 { color: #bfdbfe; }
+.dark .text-red-500 { color: #fca5a5; }
+.dark .text-red-600 { color: #ff8a8a; }
+.dark .text-red-700 { color: #fca5a5; }
+.dark .text-red-800 { color: #fecaca; }
+.dark .text-green-600 { color: #6ee7a8; }
+.dark .text-green-700 { color: #86efac; }
+.dark .text-purple-600 { color: #c4b5fd; }
+.dark .text-purple-700 { color: #d8b4fe; }
+.dark .text-amber-600 { color: #fcd34d; }
+.dark .text-orange-700 { color: #fdba74; }
+
+/* 彩色边框：深色下调整为暗色系 */
+.dark .border-blue-100 { border-color: #1e3a5f; }
+.dark .border-blue-200 { border-color: #2b4c7e; }
+.dark .border-blue-300 { border-color: #3b6096; }
+.dark .border-red-200 { border-color: #6b2b34; }
+.dark .border-green-200 { border-color: #265c43; }
+.dark .border-purple-200 { border-color: #4c3a75; }
+
+/* ============================================================
+   Recharts 图表：网格线、坐标轴文字、图例、Tooltip
+   ============================================================ */
+.dark .recharts-cartesian-grid line { stroke: #334155; }
+.dark .recharts-cartesian-axis-tick text { fill: #94a3b8; }
+.dark .recharts-legend-item-text { color: #cbd5e1 !important; }
+.dark .recharts-default-tooltip {
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+  color: #e2e8f0;
+}
+.dark .recharts-default-tooltip .recharts-tooltip-label { color: #f1f5f9; }
+.dark .recharts-default-tooltip li { color: #cbd5e1; }
+
+/* 原生表单控件 / 滚动条 / 占位符 */
+.dark input,
+.dark textarea,
+.dark select {
+  color-scheme: dark;
+}
+.dark ::placeholder { color: #64748b; }
+.dark ::-webkit-scrollbar { background: #0f172a; }
+.dark ::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }

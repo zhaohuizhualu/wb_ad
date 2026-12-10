@@ -2,7 +2,77 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Blog article prose styling */
+/* ============================================================
+   主题变量
+   ============================================================ */
+:root {
+  --gray-50: 249 250 251;
+  --gray-100: 243 244 246;
+  --gray-200: 229 231 235;
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --gray-600: 75 85 99;
+  --gray-700: 55 65 81;
+  --gray-800: 31 41 55;
+  --gray-900: 17 24 39;
+
+  color-scheme: light;
+}
+
+.dark {
+  --gray-50: 15 23 42;
+  --gray-100: 30 41 59;
+  --gray-200: 51 65 85;
+  --gray-300: 71 85 105;
+  --gray-400: 100 116 139;
+  --gray-500: 148 163 184;
+  --gray-600: 203 213 225;
+  --gray-700: 226 232 240;
+  --gray-800: 241 245 249;
+  --gray-900: 248 250 252;
+
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: rgb(var(--gray-50));
+  color: rgb(var(--gray-900));
+}
+
+/* 白色卡片 / 头部反转为深色底 */
+.dark .bg-white { background-color: #1e293b; }
+
+/* 彩色浅背景（标签、提示框）反转为深色底 */
+.dark .bg-blue-50 { background-color: #17253f; }
+.dark .bg-blue-100 { background-color: #1b3358; }
+.dark .bg-red-50 { background-color: #3a1c22; }
+.dark .bg-green-50 { background-color: #142d22; }
+
+/* 彩色文字调亮 */
+.dark .text-blue-600 { color: #7cb0ff; }
+.dark .text-blue-700 { color: #93c5fd; }
+.dark .text-red-500 { color: #fca5a5; }
+.dark .text-red-600 { color: #ff8a8a; }
+.dark .text-red-700 { color: #fca5a5; }
+.dark .text-green-700 { color: #86efac; }
+
+/* 彩色边框 */
+.dark .border-blue-200 { border-color: #2b4c7e; }
+.dark .border-red-200 { border-color: #6b2b34; }
+.dark .border-red-300 { border-color: #8b3a44; }
+.dark .border-red-400 { border-color: #a94752; }
+.dark .border-green-200 { border-color: #265c43; }
+
+/* 滚动条 / 表单 */
+.dark input, .dark textarea, .dark select { color-scheme: dark; }
+.dark ::placeholder { color: #64748b; }
+.dark ::-webkit-scrollbar { background: #0f172a; }
+.dark ::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
+
+/* ============================================================
+   Blog article prose styling（浅色）
+   ============================================================ */
 .prose-blog { color: #1f2937; font-size: 16px; line-height: 1.8; }
 
 .prose-blog h1 { font-size: 2rem; font-weight: 700; margin-top: 2rem; margin-bottom: 1rem; color: #111827; }
@@ -44,3 +114,24 @@ article { overflow-x: auto; }
 .prose-blog hr { border: none; border-top: 2px solid #e5e7eb; margin: 2rem 0; }
 
 .prose-blog ol > li { padding-left: 0.25rem; }
+
+/* ============================================================
+   Blog article prose styling（深色覆盖）
+   ============================================================ */
+.dark .prose-blog { color: #cbd5e1; }
+.dark .prose-blog h1,
+.dark .prose-blog h2,
+.dark .prose-blog h3,
+.dark .prose-blog h4,
+.dark .prose-blog strong { color: #f1f5f9; }
+.dark .prose-blog h2 { border-bottom-color: #334155; }
+.dark .prose-blog code { background: #334155; color: #fca5a5; }
+.dark .prose-blog pre { background: #0b1220; color: #e2e8f0; }
+.dark .prose-blog blockquote { border-left-color: #3b82f6; background: #17253f; color: #bfdbfe; }
+.dark .prose-blog thead { background: #1e293b; }
+.dark .prose-blog th { border-color: #334155; color: #f1f5f9; }
+.dark .prose-blog td { border-color: #334155; color: #cbd5e1; }
+.dark .prose-blog tbody tr:nth-child(even) { background: #172031; }
+.dark .prose-blog a { color: #7cb0ff; }
+.dark .prose-blog a:hover { color: #a5c8ff; }
+.dark .prose-blog hr { border-top-color: #334155; }
