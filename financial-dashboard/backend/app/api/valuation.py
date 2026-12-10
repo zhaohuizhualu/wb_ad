@@ -43,19 +43,8 @@ DIVIDEND_CACHE_TTL = 86400  # 24h
 # ======================================================================
 
 def _tencent_symbol(code: str) -> str:
-    """东财代码 -> 腾讯行情代码：sh600519 / sz300750 / hk09992 / usAAPL"""
-    c = code.upper()
-    if c.endswith('.SH'):
-        return 'sh' + c.replace('.SH', '')
-    if c.endswith(('.SZ', '.BJ')):
-        return 'sz' + c.replace('.SZ', '').replace('.BJ', '')
-    if c.endswith('.HK'):
-        return 'hk' + c.replace('.HK', '')
-    # 美股：去后缀取纯 ticker
-    for suffix in ('.O', '.N', '.A'):
-        if c.endswith(suffix):
-            return 'us' + c.replace(suffix, '')
-    return 'us' + c
+    """东财代码 -> 腾讯行情代码，逻辑收敛到 domain.securities.to_tencent_symbol。"""
+    return to_tencent_symbol(code)
 
 
 def fetch_realtime_valuation_tencent(code: str) -> dict:
@@ -671,13 +660,8 @@ def get_index_current(secid: str):
 # 明确使用哪一种，跨币种比较前必须先折算。
 
 def get_quote_currency(code: str) -> str:
-    """交易货币：由上市市场决定。"""
-    c = code.upper()
-    if c.endswith('.HK'):
-        return 'HKD'
-    if c.endswith(('.O', '.N', '.A')):
-        return 'USD'
-    return 'CNY'  # A/B 股
+    """交易货币：由上市市场决定，逻辑收敛到 domain.securities.detect_currency。"""
+    return detect_currency(code)
 
 
 def _get_fx_rate(from_ccy: str, to_ccy: str) -> float:
