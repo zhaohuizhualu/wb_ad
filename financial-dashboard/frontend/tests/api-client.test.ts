@@ -1,0 +1,191 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import * as api from '@/lib/api'
+
+/**
+ * API 层的契约测试。
+ *
+ * 拆成 7 个模块 + 1 个桶文件之后，最大的风险不是逻辑错，而是**漏导出**——
+ * 某个函数被 moved 到新文件却忘了加进 index.ts，调用方在运行时报
+ * "is not a function"，而 tsc 只在用到的地方才报错。这里集中断言一次。
+ *
+ * 第二类风险是 URL 拼接：查询参数的编码、可选参数是否带 `?`、
+ * 以及「值为 0 时会不会被当成空值丢掉」。
+ */
+
+const FUNCTION_NAMES = [
+  // companies
+  'getMetrics',
+  'getQuarterlyMetrics',
+  'getCompanies',
+  'addCompany',
+  'getBusinessUpdates',
+  'refreshCompanyData',
+  'stockSearch',
+  // portfolio
+  'getPortfolio',
+  'addPortfolioItem',
+  'updatePortfolioItem',
+  'deletePortfolioItem',
+  'refreshPortfolioPrices',
+  'getPortfolioSummary',
+  // valuation
+  'getValuation',
+  'getYtdCompare',
+  'getLookThrough',
+  // decision logs
+  'getDecisionLogs',
+  'addDecisionLog',
+  'updateDecisionLog',
+  'deleteDecisionLog',
+  // dividends
+  'getDividends',
+  'addDividend',
+  'updateDividend',
+  'deleteDividend',
+  // closed
+  'getClosedStocks',
+  'addClosedStock',
+  'updateClosedStock',
+  'deleteClosedStock',
+  'getClosedOptions',
+  'addClosedOption',
+  'updateClosedOption',
+  'deleteClosedOption',
+  // screener
+  'screenStocks',
+]
+
+describe('桶文件导出完整性', () => {
+  it.each(FUNCTION_NAMES)('%s 是可调用的函数', (name) => {
+    expect(typeof (api as Record<string, unknown>)[name]).toBe('function')
+  })
+
+  it('导出数量与清单一致，新增接口必须显式登记', () => {
+    const actual = Object.keys(api).filter(
+      (k) => typeof (api as Record<string, unknown>)[k] === 'function'
+    )
+    expect(actual.sort()).toEqual([...FUNCTION_NAMES].sort())
+  })
+})
+
+describe('请求基座', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const ok = (body: unknown) =>
+    Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)
+
+  it('GET 请求带 no-store，避免 Next 缓存财务数据', async () => {
+    fetchMock.mockReturnValue(ok([]))
+    await api.getCompanies()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/companies', { cache: 'no-store' })
+  })
+
+  it('非 2xx 抛出带状态码与路径的错误', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500 } as Response)
+
+    await expect(api.getCompanies()).rejects.toThrow('请求失败: 500 /companies')
+  })
+
+  it('POST 带 JSON Content-Type 并序列化 body', async () => {
+    fetchMock.mockReturnValue(ok({ success: true, id: 1 }))
+    await api.addCompany({ code: 'NVDA.O', name: '英伟达' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/companies')
+    expect(init.method).toBe('POST')
+    expect(init.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(init.body)).toEqual({ code: 'NVDA.O', name: '英伟达' })
+  })
+
+  it('DELETE 只带 method，不带 body', async () => {
+    fetchMock.mockReturnValue(ok({ success: true, id: 3 }))
+    await api.deletePortfolioItem(3)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/portfolio/3')
+    expect(init).toEqual({ method: 'DELETE' })
+  })
+})
+
+describe('URL 拼接', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    fetchMock = vi.fn().mockReturnValue(
+      Promise.resolve({ ok: true, json: () => Promise.resolve([]) } as Response)
+    )
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const calledUrl = () => fetchMock.mock.calls[0][0] as string
+
+  it('股票代码中的点与中文被编码', async () => {
+    await api.getMetrics('NVDA.O')
+    expect(calledUrl()).toBe('/api/metrics?code=NVDA.O')
+  })
+
+  it('带斜杠的市场代码被编码（港股 00700.HK 不会，但代码里可能有 /）', async () => {
+    await api.getMetrics('A/B')
+    expect(calledUrl()).toBe('/api/metrics?code=A%2FB')
+  })
+
+  it('可选 code 为空时不追加问号', async () => {
+    await api.getDecisionLogs()
+    expect(calledUrl()).toBe('/api/decision-logs')
+  })
+
+  it('可选 code 有值时正确拼接', async () => {
+    await api.getDecisionLogs('NVDA.O')
+    expect(calledUrl()).toBe('/api/decision-logs?code=NVDA.O')
+  })
+
+  it('stockSearch 固定 limit=5', async () => {
+    await api.stockSearch('茅台')
+    expect(calledUrl()).toBe('/api/stock-search?q=%E8%8C%85%E5%8F%B0&limit=5')
+  })
+
+  it('选股器按参数顺序构造 query', async () => {
+    await api.screenStocks({ market: '美股', start_year: 2024, end_year: 2025 })
+    expect(calledUrl()).toBe(
+      '/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024&end_year=2025'
+    )
+  })
+
+  // 这两条锁定当前行为（见 ADR 0006 缺陷 4）。
+  // 注意数字 0 与字符串 '0' 结果不同：JS 里 0 是 falsy、'0' 是 truthy。
+  // 所以「传 0 被丢弃」只在调用方传数字时发生——而表单恰好常把
+  // input 的字符串 '0' 直接传进来，于是同一份数据两种类型行为不一致。
+  it('筛选阈值为数字 0 时参数被丢弃', async () => {
+    await api.screenStocks({
+      market: '美股',
+      start_year: 2024,
+      gross_margin_min: 0,
+    })
+    expect(calledUrl()).toBe('/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024')
+  })
+
+  it('筛选阈值为字符串 "0" 时正常下发（truthy 陷阱的不对称）', async () => {
+    await api.screenStocks({
+      market: '美股',
+      start_year: 2024,
+      net_margin_min: '0',
+    })
+    expect(calledUrl()).toBe(
+      '/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024&net_margin_min=0'
+    )
+  })
+})

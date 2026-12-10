@@ -94,10 +94,49 @@ const periodLabel = quarterly.some((item) => item.period_type === 'half_year')
 **修复建议**（未执行）：在卡片标签后追加年份，或在数据超过 18 个月时
 显示「数据截至 2022 年」标记。
 
+## 缺陷 4：选股器数字阈值 0 被丢弃，字符串 '0' 却正常下发
+
+**位置**：`lib/api/screener.ts` 的 `screenStocks`
+
+```ts
+if (params.gross_margin_min) query.set('gross_margin_min', String(params.gross_margin_min))
+if (params.net_margin_min) query.set('net_margin_min', String(params.net_margin_min))
+if (params.revenue_yoy_min) query.set('revenue_yoy_min', String(params.revenue_yoy_min))
+if (params.end_year) query.set('end_year', String(params.end_year))
+```
+
+**问题**：用真值判断代替存在性判断。JS 里 `0` 是 falsy，`'0'` 是 truthy，
+于是同一份数据因类型不同而行为不一致：
+
+| 传入 | 是否下发 | 用户意图 | 实际效果 |
+|---|---|---|---|
+| `gross_margin_min: 0` | ❌ 丢弃 | 毛利率 ≥ 0（只排除负毛利） | 不限（含负毛利） |
+| `gross_margin_min: '0'` | ✅ 下发 | 同上 | 正确 |
+| `end_year: 0` | ❌ 丢弃 | 理论上无意义 | 无影响 |
+
+**影响**：表单里的 input 默认产出字符串，所以实际点击路径通常拿到 `'0'`，
+不会触发。但 `screenStocks` 的签名允许 `string | number`，
+任何直接传数字的调用方都会踩到——这是一个「类型允许、行为不对」的陷阱。
+
+**修复方式**（未执行）：
+
+```ts
+if (params.gross_margin_min !== undefined && params.gross_margin_min !== '') {
+  query.set('gross_margin_min', String(params.gross_margin_min))
+}
+```
+
+**为什么不现在修**：需要先确认空字符串在 UI 层的语义（清空输入框是否等于
+「不限」）。若等于，则判断条件应是 `!== undefined && !== ''`；
+若不等，则应改成 `!== undefined`。这是产品口径问题，不是代码问题。
+
 ## 现状
 
-三处均为**未修复**，且未写「断言正确行为」的测试：
+四处均为**未修复**，且未写「断言正确行为」的测试：
 
 - 缺陷 1 有一条 `currencyAxisFormatter(-50000) === '-50000'` 的测试，
   注释明确标注这是当前行为而非期望行为，修复时应连同测试一起改。
 - 缺陷 2、3 无测试覆盖，因为当前没有能触发它们的构造数据。
+- 缺陷 4 在 `tests/api-client.test.ts` 有两条用例，分别锁定
+  「数字 0 被丢弃」与「字符串 '0' 正常下发」这对不对称行为。
+  修复后这两条会同时变红，届时改成正向断言。

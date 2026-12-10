@@ -1,0 +1,16 @@
+/**
+ * API 层统一出口。
+ *
+ * 所有调用方保持 `import { ... } from "@/lib/api"` 不变——
+ * 内部按资源域拆成 7 个模块，这里只做 re-export。
+ * 这样拆分对 30 多处调用点零影响，也不会产生循环依赖。
+ */
+
+export { getMetrics, getQuarterlyMetrics, getCompanies, addCompany, getBusinessUpdates, refreshCompanyData, stockSearch } from './companies'
+export { getPortfolio, addPortfolioItem, updatePortfolioItem, deletePortfolioItem, refreshPortfolioPrices, getPortfolioSummary } from './portfolio'
+export { getValuation, getYtdCompare, getLookThrough } from './valuation'
+export { getDecisionLogs, addDecisionLog, updateDecisionLog, deleteDecisionLog } from './decisionLogs'
+export { getDividends, addDividend, updateDividend, deleteDividend } from './dividends'
+export { getClosedStocks, addClosedStock, updateClosedStock, deleteClosedStock, getClosedOptions, addClosedOption, updateClosedOption, deleteClosedOption } from './closed'
+export { screenStocks } from './screener'
+export * from './types'
