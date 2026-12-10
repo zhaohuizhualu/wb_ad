@@ -15,6 +15,10 @@ Base = declarative_base()
 
 def ensure_schema():
     """创建表结构，并为已有数据库补齐新增字段。"""
+    # 必须先确保模型已注册到 Base.metadata：否则建表结果取决于调用方的
+    # import 顺序——脚本或测试里少 import 一个模块就会静默少建表。
+    from app.models import models  # noqa: F401
+
     Base.metadata.create_all(bind=engine)
 
     inspector = inspect(engine)

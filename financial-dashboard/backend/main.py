@@ -1,15 +1,27 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from loguru import logger
 
 from app.core.database import ensure_schema
 from app.core.config import settings
+from app.domain.errors import DomainError
 from app.api import companies, metrics, business_updates, data_refresh, portfolio, closed_positions, screener, valuation, decision_logs, dividends
 from app.tasks.scheduler import start_scheduler
 
 ensure_schema()
 
 app = FastAPI(title="Financial Dashboard API", version="1.0.0")
+
+
+@app.exception_handler(DomainError)
+def handle_domain_error(request, exc: DomainError):
+    """把领域错误统一映射为 HTTP 响应。
+
+    service 层因此不需要 import FastAPI，也不会被 HTTP 细节污染；
+    对外错误体保持 {"detail": "..."} 形状不变。
+    """
+    return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 app.add_middleware(
     CORSMiddleware,

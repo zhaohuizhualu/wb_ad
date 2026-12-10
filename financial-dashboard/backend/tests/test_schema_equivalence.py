@@ -1,32 +1,26 @@
 """持久化等价性契约：ORM 模型必须与历史裸 sqlite 建表语句等价。
 
-这是 W1 的核心安全网。历史上有 6 张表由手写 `CREATE TABLE` 建立
-（portfolio / closed_stocks / closed_options / dividends / decision_logs /
-kline_cache），迁移到 SQLAlchemy 时只要列名、类型亲和性、可空性、
-默认值、主键自增、唯一约束有一处不一致，就会在生产库上**静默**丢数据
-或写错值——本地新库看不出问题。
+背景：迁移前有 6 张表由手写 `CREATE TABLE` 建立（portfolio / closed_stocks /
+closed_options / dividends / decision_logs / kline_cache）。迁到 SQLAlchemy 时
+只要列名、类型亲和性、可空性、默认值、主键自增、唯一约束有一处不一致，
+在**已有生产库**上就会静默丢数据或写错值——新建的空库看不出问题。
 
-所以这里把「旧 DDL 产生的结构」与「ORM 产生的结构」逐表逐列比对。
+做法：`tests/fixtures/legacy_schema.json` 是迁移前那一版 DDL 跑出来的结构快照
+（一次性生成，之后冻结），本测试断言 ORM 元数据建出的库与之完全一致。
+
+这意味着「改这些模型」等于「改线上库结构」，必须显式更新快照并做数据迁移，
+不能顺手改。
 """
+import json
 import sqlite3
 from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
 
-from app.core.config import settings
 from app.models.models import Base
 
-
-# (表名, 模块, 初始化函数, 调用参数)
-LEGACY_INITIALISERS = [
-    ("portfolio", "app.api.portfolio", "_init_portfolio_table", ()),
-    ("closed_stocks", "app.api.closed_positions", "_init_tables", ()),
-    ("closed_options", "app.api.closed_positions", "_init_tables", ()),
-    ("dividends", "app.api.dividends", "_init_table", ()),
-    ("decision_logs", "app.api.decision_logs", "_init_table", ()),
-    ("kline_cache", "app.api.valuation", "_kline_persist_set", ("__schema_probe__", 1.0)),
-]
+FIXTURE = Path(__file__).parent / "fixtures" / "legacy_schema.json"
 
 
 def _affinity(declared_type: str) -> str:
@@ -53,8 +47,7 @@ def describe(db_path: Path, table: str) -> dict:
     conn = sqlite3.connect(str(db_path))
     try:
         cols = conn.execute(f'PRAGMA table_info("{table}")').fetchall()
-        if not cols:
-            pytest.fail(f'表 {table} 不存在于 {db_path.name}')
+        assert cols, f"表 {table} 不存在"
         columns = {
             row[1]: {
                 "affinity": _affinity(row[2]),
@@ -67,16 +60,13 @@ def describe(db_path: Path, table: str) -> dict:
             }
             for row in cols
         }
-        # 唯一约束（legacy 用 UNIQUE 关键字，ORM 用 unique=True，两者都表现为唯一索引）
         unique_sets = []
         for idx in conn.execute(f'PRAGMA index_list("{table}")').fetchall():
-            if not idx[2]:  # 非唯一索引
+            if not idx[2]:
                 continue
-            idx_name = idx[1]
-            cols_in_idx = tuple(
-                r[2] for r in conn.execute(f'PRAGMA index_info("{idx_name}")').fetchall()
-            )
-            unique_sets.append(cols_in_idx)
+            unique_sets.append(tuple(
+                r[2] for r in conn.execute(f'PRAGMA index_info("{idx[1]}")').fetchall()
+            ))
         ddl = conn.execute(
             "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)
         ).fetchone()
@@ -90,43 +80,34 @@ def describe(db_path: Path, table: str) -> dict:
 
 
 @pytest.fixture(scope="module")
-def legacy_schema(tmp_path_factory):
-    """跑一遍历史初始化函数，得到旧版建表结果。"""
-    tmp = tmp_path_factory.mktemp("legacy")
-    (tmp / "data").mkdir()
-    original = settings.BASE_DIR
-    settings.BASE_DIR = tmp
-    try:
-        import importlib
-
-        for _table, module_path, func_name, args in LEGACY_INITIALISERS:
-            module = importlib.import_module(module_path)
-            getattr(module, func_name)(*args)
-        db_path = tmp / "data" / "db.sqlite3"
-        return {table: describe(db_path, table) for table, *_ in LEGACY_INITIALISERS}
-    finally:
-        settings.BASE_DIR = original
+def legacy_schema():
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
-def orm_schema(tmp_path_factory):
-    """仅用 ORM 元数据建库，得到新版建表结果。"""
+def orm_descriptions(tmp_path_factory, legacy_schema):
     tmp = tmp_path_factory.mktemp("orm")
-    engine = create_engine(f"sqlite:///{tmp / 'orm.sqlite3'}")
-    Base.metadata.create_all(bind=engine)
     db_path = tmp / "orm.sqlite3"
-    return {table: describe(db_path, table) for table, *_ in LEGACY_INITIALISERS}
+    engine = create_engine(f"sqlite:///{db_path}")
+    Base.metadata.create_all(bind=engine)
+    engine.dispose()
+    return {table: describe(db_path, table) for table in legacy_schema}
 
 
-@pytest.mark.parametrize("table", [t for t, *_ in LEGACY_INITIALISERS])
-def test_table_is_modelled(table, legacy_schema, orm_schema):
-    assert table in orm_schema, f"{table} 缺少对应的 ORM 模型"
+def test_fixture_covers_six_legacy_tables(legacy_schema):
+    assert set(legacy_schema) == {
+        "portfolio", "closed_stocks", "closed_options",
+        "dividends", "decision_logs", "kline_cache",
+    }
 
 
-@pytest.mark.parametrize("table", [t for t, *_ in LEGACY_INITIALISERS])
-def test_columns_match_legacy(table, legacy_schema, orm_schema):
+@pytest.mark.parametrize("table", [
+    "portfolio", "closed_stocks", "closed_options",
+    "dividends", "decision_logs", "kline_cache",
+])
+def test_columns_match_legacy(table, legacy_schema, orm_descriptions):
     legacy = legacy_schema[table]["columns"]
-    orm = orm_schema.get(table, {}).get("columns", {})
+    orm = orm_descriptions[table]["columns"]
 
     assert set(orm) == set(legacy), (
         f"{table} 列集合不一致：缺少 {sorted(set(legacy) - set(orm))}，"
@@ -139,12 +120,15 @@ def test_columns_match_legacy(table, legacy_schema, orm_schema):
             )
 
 
-@pytest.mark.parametrize("table", [t for t, *_ in LEGACY_INITIALISERS])
-def test_key_constraints_match_legacy(table, legacy_schema, orm_schema):
+@pytest.mark.parametrize("table", [
+    "portfolio", "closed_stocks", "closed_options",
+    "dividends", "decision_logs", "kline_cache",
+])
+def test_key_constraints_match_legacy(table, legacy_schema, orm_descriptions):
     legacy = legacy_schema[table]
-    orm = orm_schema.get(table, {"unique": [], "autoincrement": False})
+    orm = orm_descriptions[table]
 
-    assert orm["unique"] == legacy["unique"], (
+    assert [list(u) for u in orm["unique"]] == [list(u) for u in legacy["unique"]], (
         f"{table} 唯一约束不一致：legacy={legacy['unique']} orm={orm['unique']}"
     )
     assert orm["autoincrement"] == legacy["autoincrement"], (

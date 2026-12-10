@@ -1,0 +1,418 @@
+{
+  "closed_options": {
+    "autoincrement": true,
+    "columns": {
+      "close_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "close_premium": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "contract_code": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "contracts": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": true,
+        "pk": 0
+      },
+      "created_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      },
+      "direction": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "fee": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": false,
+        "pk": 0
+      },
+      "id": {
+        "affinity": "INTEGER",
+        "default": null,
+        "notnull": true,
+        "pk": 1
+      },
+      "market": {
+        "affinity": "TEXT",
+        "default": "美股",
+        "notnull": true,
+        "pk": 0
+      },
+      "multiplier": {
+        "affinity": "REAL",
+        "default": "100",
+        "notnull": false,
+        "pk": 0
+      },
+      "notes": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "open_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "open_premium": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "option_type": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "strike_price": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "underlying_code": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      }
+    },
+    "unique": []
+  },
+  "closed_stocks": {
+    "autoincrement": true,
+    "columns": {
+      "buy_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "buy_price": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "code": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "created_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      },
+      "fee": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": false,
+        "pk": 0
+      },
+      "id": {
+        "affinity": "INTEGER",
+        "default": null,
+        "notnull": true,
+        "pk": 1
+      },
+      "market": {
+        "affinity": "TEXT",
+        "default": "A股",
+        "notnull": true,
+        "pk": 0
+      },
+      "name": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "notes": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "sell_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "sell_price": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "shares": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": true,
+        "pk": 0
+      }
+    },
+    "unique": []
+  },
+  "decision_logs": {
+    "autoincrement": true,
+    "columns": {
+      "action": {
+        "affinity": "TEXT",
+        "default": "买入",
+        "notnull": false,
+        "pk": 0
+      },
+      "code": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "created_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      },
+      "id": {
+        "affinity": "INTEGER",
+        "default": null,
+        "notnull": true,
+        "pk": 1
+      },
+      "log_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "name": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "review": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "sell_condition": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "thesis": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "updated_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      },
+      "valuation": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      }
+    },
+    "unique": []
+  },
+  "dividends": {
+    "autoincrement": true,
+    "columns": {
+      "code": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "created_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      },
+      "dividend_per_share": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "id": {
+        "affinity": "INTEGER",
+        "default": null,
+        "notnull": true,
+        "pk": 1
+      },
+      "market": {
+        "affinity": "TEXT",
+        "default": "A股",
+        "notnull": true,
+        "pk": 0
+      },
+      "name": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "notes": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "pay_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "shares": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": true,
+        "pk": 0
+      }
+    },
+    "unique": []
+  },
+  "kline_cache": {
+    "autoincrement": false,
+    "columns": {
+      "key": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 1
+      },
+      "value": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      }
+    },
+    "unique": [
+      [
+        "key"
+      ]
+    ]
+  },
+  "portfolio": {
+    "autoincrement": true,
+    "columns": {
+      "avg_cost": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "code": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "created_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      },
+      "fee": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": false,
+        "pk": 0
+      },
+      "id": {
+        "affinity": "INTEGER",
+        "default": null,
+        "notnull": true,
+        "pk": 1
+      },
+      "last_price": {
+        "affinity": "REAL",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "last_price_date": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "market": {
+        "affinity": "TEXT",
+        "default": "A股",
+        "notnull": true,
+        "pk": 0
+      },
+      "name": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": true,
+        "pk": 0
+      },
+      "notes": {
+        "affinity": "TEXT",
+        "default": null,
+        "notnull": false,
+        "pk": 0
+      },
+      "shares": {
+        "affinity": "REAL",
+        "default": "0",
+        "notnull": true,
+        "pk": 0
+      },
+      "updated_at": {
+        "affinity": "NUMERIC",
+        "default": "CURRENT_TIMESTAMP",
+        "notnull": false,
+        "pk": 0
+      }
+    },
+    "unique": [
+      [
+        "code"
+      ]
+    ]
+  }
+}

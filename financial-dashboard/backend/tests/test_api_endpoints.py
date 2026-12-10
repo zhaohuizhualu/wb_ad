@@ -6,6 +6,8 @@
 
 所有外部网络依赖都在用例里显式打桩，测试不联网、可离线重复执行。
 """
+import re
+
 import pytest
 
 
@@ -14,12 +16,16 @@ import pytest
 
 @pytest.fixture
 def portfolio_without_network(monkeypatch):
-    """隔离 portfolio 写入时的行情网络调用，只测持久化与返回契约。"""
-    import app.api.portfolio as mod
+    """隔离持仓写入时的行情网络调用，只测持久化与返回契约。
 
-    monkeypatch.setattr(mod, "_validate_stock_code", lambda code: (True, ""))
-    monkeypatch.setattr(mod, "_fetch_last_close_price", lambda code: (123.45, "2026-12-09"))
-    return mod
+    打桩位置是 infra 层（行情适配器），service 通过模块属性调用，
+    因此这里替换后 service 侧自动生效。
+    """
+    from app.infra import market_data
+
+    monkeypatch.setattr(market_data, "validate_stock_code", lambda code: (True, ""))
+    monkeypatch.setattr(market_data, "fetch_last_close_price", lambda code: (123.45, "2026-12-09"))
+    return market_data
 
 
 @pytest.fixture
@@ -33,10 +39,10 @@ def companies_without_network(monkeypatch):
 
 @pytest.fixture
 def fixed_fx(monkeypatch):
-    import app.api.portfolio as mod
+    import app.services.portfolio as mod
 
     monkeypatch.setattr(
-        mod, "_get_exchange_rates", lambda: {"USD": 7.0, "HKD": 0.9, "CNY": 1.0}
+        mod, "get_exchange_rates", lambda: {"USD": 7.0, "HKD": 0.9, "CNY": 1.0}
     )
 
 
@@ -232,6 +238,8 @@ def test_decision_log_crud_and_code_normalisation(client):
     assert len(rows) == 1
     assert rows[0]["code"] == "AAPL.O"
     assert rows[0]["action"] == "买入"
+    # 时间字段保持 SQLite 的 "YYYY-MM-DD HH:MM:SS" 文本格式（前端按此解析）
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", rows[0]["created_at"])
 
     assert client.put(f"/api/decision-logs/{log_id}", json={"review": "验证"}).status_code == 200
     assert client.get("/api/decision-logs").json()[0]["review"] == "验证"

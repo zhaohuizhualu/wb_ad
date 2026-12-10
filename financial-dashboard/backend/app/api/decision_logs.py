@@ -1,9 +1,12 @@
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+"""投资决策日志 API：仅声明 HTTP 契约。"""
 from typing import Optional
-import sqlite3
 
-from app.core.config import settings
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.services.decision_logs import DecisionLogService
 
 router = APIRouter()
 
@@ -28,110 +31,27 @@ class DecisionLogUpdate(BaseModel):
     review: Optional[str] = None
 
 
-def _conn():
-    return sqlite3.connect(str(settings.BASE_DIR / 'data' / 'db.sqlite3'))
-
-
-def _init_table():
-    conn = _conn()
-    cursor = conn.cursor()
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS decision_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            code VARCHAR NOT NULL,
-            name VARCHAR NOT NULL,
-            action VARCHAR DEFAULT '买入',
-            log_date VARCHAR NOT NULL,
-            thesis TEXT,
-            valuation TEXT,
-            sell_condition TEXT,
-            review TEXT,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-    conn.commit()
-    conn.close()
-
-
-FIELDS = ['id', 'code', 'name', 'action', 'log_date', 'thesis', 'valuation', 'sell_condition', 'review', 'created_at', 'updated_at']
+def get_service(db: Session = Depends(get_db)) -> DecisionLogService:
+    return DecisionLogService(db)
 
 
 @router.get('/decision-logs')
-def list_logs(code: str = None):
-    _init_table()
-    conn = _conn()
-    cursor = conn.cursor()
-    if code:
-        cursor.execute('SELECT %s FROM decision_logs WHERE code = ? ORDER BY log_date DESC, id DESC' % ','.join(FIELDS), (code.upper(),))
-    else:
-        cursor.execute('SELECT %s FROM decision_logs ORDER BY log_date DESC, id DESC' % ','.join(FIELDS))
-    rows = cursor.fetchall()
-    conn.close()
-    return [dict(zip(FIELDS, r)) for r in rows]
+def list_logs(code: str = None, service: DecisionLogService = Depends(get_service)):
+    return service.list(code)
 
 
 @router.post('/decision-logs')
-def add_log(item: DecisionLogCreate):
-    _init_table()
-    conn = _conn()
-    cursor = conn.cursor()
-    try:
-        cursor.execute('''
-            INSERT INTO decision_logs (code, name, action, log_date, thesis, valuation, sell_condition, review)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (item.code.upper(), item.name, item.action, item.log_date,
-              item.thesis, item.valuation, item.sell_condition, item.review))
-        conn.commit()
-        new_id = cursor.lastrowid
-    except Exception as e:
-        conn.rollback()
-        raise HTTPException(status_code=400, detail=str(e))
-    finally:
-        conn.close()
-    return {'success': True, 'id': new_id}
+def add_log(item: DecisionLogCreate, service: DecisionLogService = Depends(get_service)):
+    return service.add(item.model_dump())
 
 
 @router.put('/decision-logs/{log_id}')
-def update_log(log_id: int, item: DecisionLogUpdate):
-    _init_table()
-    conn = _conn()
-    cursor = conn.cursor()
-    cursor.execute('SELECT id FROM decision_logs WHERE id = ?', (log_id,))
-    if not cursor.fetchone():
-        conn.close()
-        raise HTTPException(status_code=404, detail='日志不存在')
-
-    updates, params = [], []
-    field_map = {
-        'action': item.action, 'log_date': item.log_date,
-        'thesis': item.thesis, 'valuation': item.valuation,
-        'sell_condition': item.sell_condition, 'review': item.review,
-    }
-    for field, value in field_map.items():
-        if value is not None:
-            updates.append(f'{field} = ?')
-            params.append(value)
-    if not updates:
-        conn.close()
-        raise HTTPException(status_code=400, detail='没有要更新的字段')
-
-    params.append(log_id)
-    cursor.execute(f"UPDATE decision_logs SET {', '.join(updates)}, updated_at = CURRENT_TIMESTAMP WHERE id = ?", params)
-    conn.commit()
-    conn.close()
-    return {'success': True, 'id': log_id}
+def update_log(
+    log_id: int, item: DecisionLogUpdate, service: DecisionLogService = Depends(get_service)
+):
+    return service.update(log_id, item.model_dump(exclude_unset=True))
 
 
 @router.delete('/decision-logs/{log_id}')
-def delete_log(log_id: int):
-    _init_table()
-    conn = _conn()
-    cursor = conn.cursor()
-    cursor.execute('DELETE FROM decision_logs WHERE id = ?', (log_id,))
-    conn.commit()
-    deleted = cursor.rowcount
-    conn.close()
-    if deleted == 0:
-        raise HTTPException(status_code=404, detail='日志不存在')
-    return {'success': True, 'id': log_id}
+def delete_log(log_id: int, service: DecisionLogService = Depends(get_service)):
+    return service.delete(log_id)
