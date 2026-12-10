@@ -9,3 +9,7 @@ pydantic
 pydantic-settings
 python-dateutil
 loguru
+# 以下两个模块 app/ 直接 import，此前仅靠 akshare/pandas 传递依赖兜住，
+# 显式声明以免上游调整依赖树时启动即失败。
+requests
+pytz
