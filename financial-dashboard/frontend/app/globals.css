@@ -35,6 +35,52 @@
   --gray-900: 248 250 252; /* 主文字 */
 
   color-scheme: dark;
+
+  /* ---- 语义 token：深色下的表面 / 彩色底 / 文字 / 边框 / 图表 ----
+     集中于此，下方 .dark .xxx 覆盖规则只引用 var()，改主题只动这一处。
+     数值与原硬编码 hex 一一对应，视觉不变。 */
+  --dark-surface-card: 30 41 59;        /* #1e293b 白卡片 / tooltip 底 */
+  --dark-surface-raised: 51 65 85;      /* #334155 选中态 / 网格线 / 滚动条滑块 */
+
+  --dark-bg-blue-50: 23 37 63;
+  --dark-bg-blue-100: 27 51 88;
+  --dark-bg-blue-200: 30 58 95;
+  --dark-bg-red-50: 58 28 34;
+  --dark-bg-red-100: 74 32 39;
+  --dark-bg-green-50: 20 45 34;
+  --dark-bg-green-100: 25 56 43;
+  --dark-bg-purple-50: 42 31 69;
+  --dark-bg-purple-100: 54 42 86;
+  --dark-bg-amber-50: 58 42 18;
+  --dark-bg-orange-100: 61 39 16;
+
+  --dark-text-blue: 147 197 253;        /* #93c5fd 500 / 700 */
+  --dark-text-blue-bright: 124 176 255; /* #7cb0ff 600 */
+  --dark-text-blue-soft: 191 219 254;   /* #bfdbfe 800 */
+  --dark-text-red: 252 165 165;         /* #fca5a5 500 / 700 */
+  --dark-text-red-bright: 255 138 138;  /* #ff8a8a 600 */
+  --dark-text-red-soft: 254 202 202;    /* #fecaca 800 */
+  --dark-text-green: 110 231 168;       /* #6ee7a8 600 */
+  --dark-text-green-soft: 134 239 172;  /* #86efac 700 */
+  --dark-text-purple: 196 181 253;      /* #c4b5fd 600 */
+  --dark-text-purple-soft: 216 180 254; /* #d8b4fe 700 */
+  --dark-text-amber: 252 211 77;        /* #fcd34d 600 */
+  --dark-text-orange: 253 186 116;      /* #fdba74 700 */
+
+  --dark-border-blue-100: 30 58 95;     /* #1e3a5f */
+  --dark-border-blue-200: 43 76 126;    /* #2b4c7e */
+  --dark-border-blue-300: 59 96 150;    /* #3b6096 */
+  --dark-border-red-200: 107 43 52;     /* #6b2b34 */
+  --dark-border-green-200: 38 92 67;    /* #265c43 */
+  --dark-border-purple-200: 76 58 117;  /* #4c3a75 */
+
+  --dark-chart-axis: 148 163 184;       /* #94a3b8 */
+  --dark-chart-legend: 203 213 225;     /* #cbd5e1 图例 / tooltip li */
+  --dark-chart-tooltip-border: 71 85 105; /* #475569 */
+  --dark-chart-tooltip-text: 226 232 240; /* #e2e8f0 */
+  --dark-chart-tooltip-label: 241 245 249; /* #f1f5f9 */
+  --dark-placeholder: 100 116 139;      /* #64748b */
+  --dark-scrollbar-track: 15 23 42;     /* #0f172a */
 }
 
 /* 页面基础：深色下设置整体背景与文字，兜住未显式设色的区域 */
@@ -48,70 +94,70 @@ html.dark body {
    因此单独把 bg-white 覆盖为深色卡片底。
    ============================================================ */
 .dark .bg-white {
-  background-color: #1e293b;
+  background-color: rgb(var(--dark-surface-card));
 }
 
 /* 决策日志筛选按钮选中态 bg-gray-800 + text-white：gray 变量反转后会变浅，
    这里恢复为深色底，保证白字可读。 */
 .dark .bg-gray-800 {
-  background-color: #334155;
+  background-color: rgb(var(--dark-surface-raised));
 }
 
 /* ============================================================
    彩色浅背景（提示框 / 标签）：反转为深色底
    ============================================================ */
-.dark .bg-blue-50 { background-color: #17253f; }
-.dark .bg-blue-100 { background-color: #1b3358; }
-.dark .bg-blue-200 { background-color: #1e3a5f; }
-.dark .bg-red-50 { background-color: #3a1c22; }
-.dark .bg-red-100 { background-color: #4a2027; }
-.dark .bg-green-50 { background-color: #142d22; }
-.dark .bg-green-100 { background-color: #19382b; }
-.dark .bg-purple-50 { background-color: #2a1f45; }
-.dark .bg-purple-100 { background-color: #362a56; }
-.dark .bg-amber-50 { background-color: #3a2a12; }
-.dark .bg-orange-100 { background-color: #3d2710; }
+.dark .bg-blue-50 { background-color: rgb(var(--dark-bg-blue-50)); }
+.dark .bg-blue-100 { background-color: rgb(var(--dark-bg-blue-100)); }
+.dark .bg-blue-200 { background-color: rgb(var(--dark-bg-blue-200)); }
+.dark .bg-red-50 { background-color: rgb(var(--dark-bg-red-50)); }
+.dark .bg-red-100 { background-color: rgb(var(--dark-bg-red-100)); }
+.dark .bg-green-50 { background-color: rgb(var(--dark-bg-green-50)); }
+.dark .bg-green-100 { background-color: rgb(var(--dark-bg-green-100)); }
+.dark .bg-purple-50 { background-color: rgb(var(--dark-bg-purple-50)); }
+.dark .bg-purple-100 { background-color: rgb(var(--dark-bg-purple-100)); }
+.dark .bg-amber-50 { background-color: rgb(var(--dark-bg-amber-50)); }
+.dark .bg-orange-100 { background-color: rgb(var(--dark-bg-orange-100)); }
 
 /* ============================================================
    彩色文字：深色下调亮，保证在深底上的对比度
    （涨=红、跌=绿，遵循国内习惯，仅提亮度不改色相）
    ============================================================ */
-.dark .text-blue-500 { color: #93c5fd; }
-.dark .text-blue-600 { color: #7cb0ff; }
-.dark .text-blue-700 { color: #93c5fd; }
-.dark .text-blue-800 { color: #bfdbfe; }
-.dark .text-red-500 { color: #fca5a5; }
-.dark .text-red-600 { color: #ff8a8a; }
-.dark .text-red-700 { color: #fca5a5; }
-.dark .text-red-800 { color: #fecaca; }
-.dark .text-green-600 { color: #6ee7a8; }
-.dark .text-green-700 { color: #86efac; }
-.dark .text-purple-600 { color: #c4b5fd; }
-.dark .text-purple-700 { color: #d8b4fe; }
-.dark .text-amber-600 { color: #fcd34d; }
-.dark .text-orange-700 { color: #fdba74; }
+.dark .text-blue-500 { color: rgb(var(--dark-text-blue)); }
+.dark .text-blue-600 { color: rgb(var(--dark-text-blue-bright)); }
+.dark .text-blue-700 { color: rgb(var(--dark-text-blue)); }
+.dark .text-blue-800 { color: rgb(var(--dark-text-blue-soft)); }
+.dark .text-red-500 { color: rgb(var(--dark-text-red)); }
+.dark .text-red-600 { color: rgb(var(--dark-text-red-bright)); }
+.dark .text-red-700 { color: rgb(var(--dark-text-red)); }
+.dark .text-red-800 { color: rgb(var(--dark-text-red-soft)); }
+.dark .text-green-600 { color: rgb(var(--dark-text-green)); }
+.dark .text-green-700 { color: rgb(var(--dark-text-green-soft)); }
+.dark .text-purple-600 { color: rgb(var(--dark-text-purple)); }
+.dark .text-purple-700 { color: rgb(var(--dark-text-purple-soft)); }
+.dark .text-amber-600 { color: rgb(var(--dark-text-amber)); }
+.dark .text-orange-700 { color: rgb(var(--dark-text-orange)); }
 
 /* 彩色边框：深色下调整为暗色系 */
-.dark .border-blue-100 { border-color: #1e3a5f; }
-.dark .border-blue-200 { border-color: #2b4c7e; }
-.dark .border-blue-300 { border-color: #3b6096; }
-.dark .border-red-200 { border-color: #6b2b34; }
-.dark .border-green-200 { border-color: #265c43; }
-.dark .border-purple-200 { border-color: #4c3a75; }
+.dark .border-blue-100 { border-color: rgb(var(--dark-border-blue-100)); }
+.dark .border-blue-200 { border-color: rgb(var(--dark-border-blue-200)); }
+.dark .border-blue-300 { border-color: rgb(var(--dark-border-blue-300)); }
+.dark .border-red-200 { border-color: rgb(var(--dark-border-red-200)); }
+.dark .border-green-200 { border-color: rgb(var(--dark-border-green-200)); }
+.dark .border-purple-200 { border-color: rgb(var(--dark-border-purple-200)); }
 
 /* ============================================================
    Recharts 图表：网格线、坐标轴文字、图例、Tooltip
    ============================================================ */
-.dark .recharts-cartesian-grid line { stroke: #334155; }
-.dark .recharts-cartesian-axis-tick text { fill: #94a3b8; }
-.dark .recharts-legend-item-text { color: #cbd5e1 !important; }
+.dark .recharts-cartesian-grid line { stroke: rgb(var(--dark-surface-raised)); }
+.dark .recharts-cartesian-axis-tick text { fill: rgb(var(--dark-chart-axis)); }
+.dark .recharts-legend-item-text { color: rgb(var(--dark-chart-legend)) !important; }
 .dark .recharts-default-tooltip {
-  background-color: #1e293b !important;
-  border-color: #475569 !important;
-  color: #e2e8f0;
+  background-color: rgb(var(--dark-surface-card)) !important;
+  border-color: rgb(var(--dark-chart-tooltip-border)) !important;
+  color: rgb(var(--dark-chart-tooltip-text));
 }
-.dark .recharts-default-tooltip .recharts-tooltip-label { color: #f1f5f9; }
-.dark .recharts-default-tooltip li { color: #cbd5e1; }
+.dark .recharts-default-tooltip .recharts-tooltip-label { color: rgb(var(--dark-chart-tooltip-label)); }
+.dark .recharts-default-tooltip li { color: rgb(var(--dark-chart-legend)); }
 
 /* 原生表单控件 / 滚动条 / 占位符 */
 .dark input,
@@ -119,6 +165,6 @@ html.dark body {
 .dark select {
   color-scheme: dark;
 }
-.dark ::placeholder { color: #64748b; }
-.dark ::-webkit-scrollbar { background: #0f172a; }
-.dark ::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
+.dark ::placeholder { color: rgb(var(--dark-placeholder)); }
+.dark ::-webkit-scrollbar { background: rgb(var(--dark-scrollbar-track)); }
+.dark ::-webkit-scrollbar-thumb { background: rgb(var(--dark-surface-raised)); border-radius: 6px; }
