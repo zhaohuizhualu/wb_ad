@@ -165,20 +165,20 @@ describe('URL 拼接', () => {
     )
   })
 
-  // 这两条锁定当前行为（见 ADR 0006 缺陷 4）。
-  // 注意数字 0 与字符串 '0' 结果不同：JS 里 0 是 falsy、'0' 是 truthy。
-  // 所以「传 0 被丢弃」只在调用方传数字时发生——而表单恰好常把
-  // input 的字符串 '0' 直接传进来，于是同一份数据两种类型行为不一致。
-  it('筛选阈值为数字 0 时参数被丢弃', async () => {
+  // 修复 ADR 0006 缺陷 4：用存在性判断代替真值判断，
+  // 数字 0 与字符串 '0' 都应下发，不再因类型不同而行为不一致。
+  it('筛选阈值为数字 0 时正常下发（修复 ADR 0006 缺陷 4）', async () => {
     await api.screenStocks({
       market: '美股',
       start_year: 2024,
       gross_margin_min: 0,
     })
-    expect(calledUrl()).toBe('/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024')
+    expect(calledUrl()).toBe(
+      '/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024&gross_margin_min=0'
+    )
   })
 
-  it('筛选阈值为字符串 "0" 时正常下发（truthy 陷阱的不对称）', async () => {
+  it('筛选阈值为字符串 "0" 时同样下发（两种类型行为一致）', async () => {
     await api.screenStocks({
       market: '美股',
       start_year: 2024,
@@ -187,5 +187,15 @@ describe('URL 拼接', () => {
     expect(calledUrl()).toBe(
       '/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024&net_margin_min=0'
     )
+  })
+
+  it('阈值为 undefined 或空字符串时不下发（空=不限）', async () => {
+    await api.screenStocks({
+      market: '美股',
+      start_year: 2024,
+      gross_margin_min: '',
+      net_margin_min: undefined,
+    })
+    expect(calledUrl()).toBe('/api/screener?market=%E7%BE%8E%E8%82%A1&start_year=2024')
   })
 })

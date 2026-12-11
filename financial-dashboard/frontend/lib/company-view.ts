@@ -24,13 +24,18 @@ export function yoyColor(min: number): string {
  *
  * 注意这里用 toFixed(0)：轴刻度只求量级可辨，保留小数会让轴标签挤在一起。
  * 与 lib/format.ts 的 formatCurrency 是两套口径，不要合并。
+ *
+ * 负数按绝对值判断量级，再补回符号：亏损公司的 Y 轴下界会落到负区，
+ * 若用带符号的值直接比较阈值会跳过缩写、显示成 -1500000000 撑爆轴标签区
+ * （ADR 0006 缺陷 1）。
  */
-export const currencyAxisFormatter = (value: number): string =>
-  value >= 100000000
-    ? (value / 100000000).toFixed(0) + '亿'
-    : value >= 10000
-    ? (value / 10000).toFixed(0) + '万'
-    : String(value)
+export const currencyAxisFormatter = (value: number): string => {
+  const abs = Math.abs(value)
+  const sign = value < 0 ? '-' : ''
+  if (abs >= 100000000) return sign + (abs / 100000000).toFixed(0) + '亿'
+  if (abs >= 10000) return sign + (abs / 10000).toFixed(0) + '万'
+  return String(value)
+}
 
 export type SummaryCard = {
   label: string
@@ -57,33 +62,37 @@ export function hasAnyYoy(metrics: CoreMetric[]): boolean {
  *
  * 只取最后一个年度（metrics 已按旧→新排列）。没有任何年度数据时返回空数组，
  * 由调用方渲染「暂无数据」占位。
+ *
+ * 标签带出该指标的真实年份，而非笼统写「最新年度」：数据停留在旧年份时
+ * （退市 / 停止披露），不能让用户误以为是当期数据（ADR 0006 缺陷 3）。
  */
 export function buildSummaryCards(
   latest: CoreMetric | undefined,
   currency: string
 ): SummaryCard[] {
   if (!latest) return []
+  const year = latest.year + '年度'
 
   return [
     {
-      label: '营业收入（最新年度）',
+      label: '营业收入（' + year + '）',
       value: formatCurrency(latest.revenue, currency),
       growth: latest.revenue_yoy,
     },
     {
-      label: '毛利润（最新年度）',
+      label: '毛利润（' + year + '）',
       value: formatCurrency(latest.gross_profit, currency),
       growth: latest.gross_profit_yoy,
     },
     {
-      label: '净利润（最新年度）',
+      label: '净利润（' + year + '）',
       value: formatCurrency(latest.net_profit, currency),
       growth: latest.net_profit_yoy,
     },
-    { label: '毛利率（最新年度）', value: formatPercent(latest.gross_margin) },
-    { label: '净利率（最新年度）', value: formatPercent(latest.net_margin) },
+    { label: '毛利率（' + year + '）', value: formatPercent(latest.gross_margin) },
+    { label: '净利率（' + year + '）', value: formatPercent(latest.net_margin) },
     {
-      label: '自由现金流（最新年度）',
+      label: '自由现金流（' + year + '）',
       value: formatCurrency(latest.free_cash_flow, currency),
     },
   ]

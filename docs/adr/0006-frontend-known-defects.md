@@ -1,10 +1,19 @@
-# ADR 0006：前端重构中发现但未修复的缺陷
+# ADR 0006：前端重构中发现的缺陷
 
-- 状态：已记录，待决策
+- 状态：已处置（2026-12-11：缺陷 1/3/4 修复，缺陷 2 核实为不可触发、不改）
 - 日期：2026-12-10
 - 背景：R7/R8 拆分前端巨石组件时，把原本埋在 JSX 里的格式化与计算
   抽成纯函数，才有机会逐条核对。以下缺陷都是**拆分过程中暴露**的，
   不是拆分引入的——拆分前后行为完全一致。
+
+## 处置结果一览
+
+| 缺陷 | 结论 | 落地 |
+|---|---|---|
+| 1 负数 Y 轴 | 已修 | `currencyAxisFormatter` 按绝对值判断量级 + 符号前缀 |
+| 2 periodLabel 混合推断 | 不改（不可触发） | 后端接口整批统一标记，加不变量测试固化 |
+| 3 最新年度不校验年份 | 已修 | 汇总卡标签带出真实年份 |
+| 4 数字阈值 0 被丢弃 | 已修 | `screenStocks` 改用存在性判断 |
 
 ## 处理原则
 
@@ -43,7 +52,7 @@ export const currencyAxisFormatter = (value: number): string =>
 触发条件不罕见：亏损年份的公司、或者营收与净利量级差距大的公司
 （Y 轴自适应范围跨到负区）。
 
-**修复方式**（未执行）：
+**修复方式**（2026-12-11 已执行）：
 
 ```ts
 const currencyAxisFormatter = (value: number): string => {
@@ -55,8 +64,8 @@ const currencyAxisFormatter = (value: number): string => {
 }
 ```
 
-**为什么不现在修**：这是用户可见的图表外观变化。按护栏，
-外观口径变更需要先确认，不宜夹在结构位移提交里。
+测试 `tests/company-view.test.ts` 原有一条锁定「负值不缩写」当前行为的
+断言，已改为期望行为（`-5万` / `-15亿`）。此修复让亏损公司的轴标签不再撑爆图表区。
 
 ## 缺陷 2：季度图的 periodLabel 由全局推断，混合数据会误标
 
@@ -75,8 +84,18 @@ const periodLabel = quarterly.some((item) => item.period_type === 'half_year')
 **影响范围**：港股普遍只有半年报，不会触发；A 股与美股通常是纯季报，
 也不会触发。只有「历史半年报 + 近年季报」的公司会踩到。
 
-**状态**：未复现真实案例，仅从代码路径推断。修复需要先确认
-上游是否真的存在这种混合序列，否则属于过度设计。
+**定性结论（2026-12-11）：不改，当前架构下不可触发。** 核查数据流：
+
+1. 前端季度数据唯一来源是 `getQuarterlyMetrics` → 后端 `/api/metrics/quarterly`；
+2. `app/services/metrics.py` 的 `MetricsService.quarterly` 用整批
+   `is_half_year = any(report_type.startswith("h"))` 给**所有行**打同一个
+   `period_type`，不存在「一批里既有 quarter 又有 half_year」的输出。
+
+因此前端 `quarterly.some(...)` 收到的输入天然一致，不会误标。按 ADR 开头
+「不把过度设计当修复」的口径，此处不改前端代码。改为在后端加不变量测试
+`tests/test_quarter_period_invariant.py`：即便库里混入 q1 与 h1 记录，
+接口仍返回统一标记；若未来有人改成按行标记，该测试变红，届时再重新评估
+前端推断逻辑。
 
 ## 缺陷 3：汇总卡的「最新年度」不校验年份是否为今年
 
@@ -91,8 +110,12 @@ const periodLabel = quarterly.some((item) => item.period_type === 'half_year')
 **影响**：对财报更新及时的公司无影响；对已退市、停止披露的公司，
 会让人误以为是当期数据。
 
-**修复建议**（未执行）：在卡片标签后追加年份，或在数据超过 18 个月时
-显示「数据截至 2022 年」标记。
+**修复方式**（2026-12-11 已执行）：采用「标签后追加真实年份」的最小改法。
+`buildSummaryCards` 六张卡标签由「（最新年度）」改为带出 `latest.year`，
+如「营业收入（2022年度）」。选它而非「数据超过 18 个月才提示」的原因：
+后者需要引入当前日期判断、阈值（18 个月）也是产品口径，改动更大；追加年份
+对所有公司都准确、无歧义，且天然解决了陈旧数据冒充当期的问题。
+测试 `tests/company-view.test.ts` 新增用例断言年份取自传入指标而非当前日期。
 
 ## 缺陷 4：选股器数字阈值 0 被丢弃，字符串 '0' 却正常下发
 
@@ -118,25 +141,27 @@ if (params.end_year) query.set('end_year', String(params.end_year))
 不会触发。但 `screenStocks` 的签名允许 `string | number`，
 任何直接传数字的调用方都会踩到——这是一个「类型允许、行为不对」的陷阱。
 
-**修复方式**（未执行）：
+**口径确认（2026-12-11）**：核查表单 `app/screener/page.tsx`，三个阈值走
+固定档位下拉（`GROSS_MARGIN_OPTIONS` 10~100、`NET_MARGIN_OPTIONS` /
+`REVENUE_YOY_OPTIONS` 5~45.5），**不产生空字符串**；`screenStocks` 的类型签名虽
+允许 `string | number`，但调用方只有此表单一处。因此「空字符串 = 不限」
+在 UI 层成立，采用 `!== undefined && !== ''` 判断安全。
 
-```ts
-if (params.gross_margin_min !== undefined && params.gross_margin_min !== '') {
-  query.set('gross_margin_min', String(params.gross_margin_min))
-}
-```
+**修复方式**（2026-12-11 已执行）：抽出 `setIfPresent`，四个阈值统一用
+存在性判断，数字 0 与字符串 '0' 都下发，空字符串与 undefined 不下发。
+测试 `tests/api-client.test.ts` 原「数字 0 被丢弃」的锁定用例已改为正向断言，
+并补一条「undefined / 空字符串不下发」用例。
 
-**为什么不现在修**：需要先确认空字符串在 UI 层的语义（清空输入框是否等于
-「不限」）。若等于，则判断条件应是 `!== undefined && !== ''`；
-若不等，则应改成 `!== undefined`。这是产品口径问题，不是代码问题。
+## 现状（2026-12-11 收尾）
 
-## 现状
+四处全部处置完毕，全部先改测试跑红、再改实现跑绿：
 
-四处均为**未修复**，且未写「断言正确行为」的测试：
+- 缺陷 1：`tests/company-view.test.ts` 的负值断言改为期望缩写值。
+- 缺陷 2：**不改代码**；新增后端不变量测试
+  `tests/test_quarter_period_invariant.py` 固化「整批统一标记」契约。
+- 缺陷 3：`tests/company-view.test.ts` 六张卡标签断言改为带真实年份，
+  并补「年份取自指标而非当前日期」用例。
+- 缺陷 4：`tests/api-client.test.ts` 数字 0 用例改为正向断言，
+  补「undefined / 空字符串不下发」用例。
 
-- 缺陷 1 有一条 `currencyAxisFormatter(-50000) === '-50000'` 的测试，
-  注释明确标注这是当前行为而非期望行为，修复时应连同测试一起改。
-- 缺陷 2、3 无测试覆盖，因为当前没有能触发它们的构造数据。
-- 缺陷 4 在 `tests/api-client.test.ts` 有两条用例，分别锁定
-  「数字 0 被丢弃」与「字符串 '0' 正常下发」这对不对称行为。
-  修复后这两条会同时变红，届时改成正向断言。
+处置后全量门禁 `./scripts/ci.sh` 通过（后端 255、前端 182 测试）。

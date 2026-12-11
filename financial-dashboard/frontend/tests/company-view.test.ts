@@ -62,12 +62,10 @@ describe('currencyAxisFormatter', () => {
     expect(currencyAxisFormatter(0)).toBe('0')
   })
 
-  // 这条锁定的是**当前行为，不是期望行为**（见 ADR 0006 缺陷 1）。
-  // 负值不参与缩写，亏损公司 Y 轴会显示完整数字。
-  // 修复后此断言会变红，届时同步更新 ADR。
-  it('负值不缩写（已知缺陷，见 ADR 0006）', () => {
-    expect(currencyAxisFormatter(-50000)).toBe('-50000')
-    expect(currencyAxisFormatter(-1500000000)).toBe('-1500000000')
+  it('负值按绝对值缩写并保留符号（修复 ADR 0006 缺陷 1）', () => {
+    expect(currencyAxisFormatter(-50000)).toBe('-5万')
+    expect(currencyAxisFormatter(-1500000000)).toBe('-15亿')
+    expect(currencyAxisFormatter(-9999)).toBe('-9999')
   })
 })
 
@@ -76,17 +74,22 @@ describe('buildSummaryCards', () => {
     expect(buildSummaryCards(undefined, 'CNY')).toEqual([])
   })
 
-  it('固定产出六张卡，顺序固定', () => {
-    const cards = buildSummaryCards(metric(), 'CNY')
+  it('固定产出六张卡，顺序固定，标签带真实年份（修复 ADR 0006 缺陷 3）', () => {
+    const cards = buildSummaryCards(metric({ year: 2022 }), 'CNY')
     expect(cards).toHaveLength(6)
     expect(cards.map((c) => c.label)).toEqual([
-      '营业收入（最新年度）',
-      '毛利润（最新年度）',
-      '净利润（最新年度）',
-      '毛利率（最新年度）',
-      '净利率（最新年度）',
-      '自由现金流（最新年度）',
+      '营业收入（2022年度）',
+      '毛利润（2022年度）',
+      '净利润（2022年度）',
+      '毛利率（2022年度）',
+      '净利率（2022年度）',
+      '自由现金流（2022年度）',
     ])
+  })
+
+  it('年份来自传入指标而非当前日期（陈旧数据不冒充最新）', () => {
+    const cards = buildSummaryCards(metric({ year: 2019 }), 'CNY')
+    expect(cards[0].label).toBe('营业收入（2019年度）')
   })
 
   it('只有前三张带同比', () => {
