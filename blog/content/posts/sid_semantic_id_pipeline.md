@@ -132,18 +132,101 @@ item embedding 512 维 (dense_feat)
 
 这就是 SID「层级语义」的机制本质：**浅层码字是粗分类，深层码字是细修正**。评估指标 `layer_N_residual_reduction_ratio`（残差衰减率，见 metrics）直接量化了每层「吃掉多少残差」。
 
-#### 损失函数：四项各自的用途（losses 组装，290-301 行）
+#### 损失函数：四项之和与各自的梯度去向（losses 组装，290-301 行）
 
 ```python
-losses = MSE(dense_feat, decoder_output)                # ① 重构
-       + 0.25 × Σ_l ‖sg(x_l) − q_l‖²                    # ② codebook：拉码字向数据
-       + 0.01 × Σ_l ‖sg(q_l) − x_l‖²                    # ③ commitment：拉 encoder 输出向码字
+losses = MSE(dense_feat, decoder_output)                # ① 重构损失
+       + 0.25 × Σ_l ‖sg(x_l) − q_l‖²                    # ② codebook loss：拉码字向数据
+       + 0.01 × Σ_l ‖sg(q_l) − x_l‖²                    # ③ commitment loss：拉 encoder 输出向码字
        + 0.1  × Σ_l diversity_loss_l                    # ④ 死码复活（仅训练态）
 ```
 
-- **②/③ 是一对作用力相反的损失**（靠 `stop_gradient` 隔离各自的梯度方向）：② 让 codebook 追数据、③ 让数据追 codebook，权重 0.25 vs 0.01 的不对称是「码本主动适配」的取舍；
-- **④ diversity loss 是死码治理**（EMA 检测 + 拉活）：`ema_usage` 以 0.95 的 decay 跟踪每个码字的使用频率，低于阈值 1.0 的判为死码（`dead_mask`），把死码码字**拉向 batch 内随机采样的 encoder 输出**——等于强行把无人认领的码字搬到数据密集区复活。Round 2 调优记录：EMA decay 从 0.99 加快到 0.95、dead 阈值从 0.5 提到 1.0，都是为了让死码更早被发现、更多参与复活；
-- **entropy loss**（`loss_entropy`，v4c 实验）基于 soft assignment 的平均分布算 `max_entropy − entropy`，鼓励码字使用均匀化——**但 v4c 实测判负回滚**（unique 反而崩到 6.7%），生产配置中该项权重为 0，代码保留仅为实验复现。
+逐项拆开（`x_l` 是第 l 层量化器的输入=残差，`q_l` 是选中的码字）：
+
+| 项 | 公式 | 梯度流向谁 | 作用 |
+|---|---|---|---|
+| ① 重构 | `MSE(x, decoder(q))` | Encoder + Decoder | 端到端语义保真的总目标 |
+| ② codebook | `‖sg(x_l) − q_l‖²` | **只更新 codebook** | 码字搬到数据密集区 |
+| ③ commitment | `‖sg(q_l) − x_l‖²` | **只更新 Encoder** | encoder 输出贴住码字，不乱漂 |
+| ④ diversity | 见下文 | **只更新 codebook**（死码部分） | 复活无人认领的码字 |
+
+**② 和 ③ 是同一个欧氏距离的两种切法**，靠 `stop_gradient`（下文简称 sg）决定各自"动谁"：
+
+- ② 中 `sg(x_l)` 冻结数据端，损失对 `q_l`（即 codebook）有梯度——**码字追数据**；
+- ③ 中 `sg(q_l)` 冻结码字端，损失对 `x_l`（回传到 encoder）有梯度——**数据追码字**。
+
+权重 0.25 vs 0.01 的**不对称是刻意设计**：让码本主动向数据分布移动（快、大步），encoder 只做轻微贴靠（慢、小步）。如果反过来（③ 大 ② 小），encoder 输出会被强行拽向一组位置不佳的码字，量化误差的天花板就被初始码本锁死。
+
+#### 梯度回传：三处 stop_gradient 决定的一切
+
+RQ-VAE 训练的核心难点：**argmin 选码这个过程不可导**（选出的是离散索引，没有梯度）。源码用三处 `stop_gradient` 精确切出三条梯度通路：
+
+**通路 A：直通估计（STE）——重构损失如何"穿过"量化层**
+
+```python
+# 步骤5（156 行）
+quantized_vectors_st = inputs + tf.stop_gradient(quantized_vectors - inputs)
+```
+
+数学上 `inputs + (q − inputs) = q`，前向传播的值就是量化结果 q；但反向传播时第二项被 sg 截断，梯度变成：
+
+```text
+∂quantized_st/∂inputs = 1 − 0 = 1   （梯度原样直通给 encoder）
+```
+
+于是 ① 重构损失的梯度路径是：`Decoder ← ① ← quantized_st ←（直通）← encoder_output ← Encoder`，**仿佛量化层不存在**。这是 VQ-VAE 论文的标准技巧，让连续网络（encoder/decoder）绕过离散瓶颈正常训练。
+
+**通路 B/C：②/③ 的互补梯度**（见上表）——STE 只服务重构损失；量化自身的对齐则由 ②/③ 各自的 sg 组合显式提供，两条通路分别更新 codebook 和 encoder。
+
+**完整的梯度流向图**：
+
+```text
+                        ① 重构 MSE
+                            ▲
+              ┌─────────────┴──────────────┐
+              │ (经 STE 直通)               │ (正常链式求导)
+              ▼                            ▼
+        encoder_output ──Encoder── item_emb    decoder_output ──Decoder── quantized_concat
+              │                                              ▲
+              │ ③ sg(q):数据追码字                            │
+              │ (梯度回 encoder)                              │
+              ▼                                              │
+        ┌──────────────┐   ② sg(x):码字追数据   ┌─────────────┴──┐
+        │  残差量化层 l  │ ───(梯度更新 codebook)──▶│  codebook [K,64] │
+        └──────────────┘                         └────────────────┘
+                            ④ diversity: 死码拉向随机样本 (只动 codebook)
+```
+
+三个要点：**encoder 从 ①（经 STE）和 ③ 两条路收到梯度**；**codebook 从 ② 和 ④ 收到梯度**（不经 STE——STE 中 `q − inputs` 被 sg，codebook 在 ① 里拿不到梯度，这正是需要 ② 的原因）；**decoder 只从 ① 收梯度**。argmin 本身永远不参与求导——它只是一个"前向选路、反向透明"的开关。
+
+#### 码本坍缩：现象、成因与四道防线
+
+**坍缩现象**：codebook 256 个码字，实际使用的只有十几个（`codebook_usage_rate` 从 90%+ 跌到 <10%）——大量 item 挤进少数簇，SID 失去区分度，下游语义检索直接失效。v5a 扩容实验的实测：encoder 扩容后 L0 使用率 83%→19%，就是典型坍缩。
+
+**成因链**：初始码字位置不佳 → 部分 codebook 在训练早期从未被 argmin 选中 → ② 的梯度只作用于**被选中的码字**（`gather` 出来的那些）→ 无人选中的码字收不到任何梯度、原地不动 → 数据分布移动后它们离得更远 → 更不会被选中——**死码的正反馈死锁**。
+
+代码里立了四道防线（按介入时机排序）：
+
+**防线 1：kmeans 冷启动（122-134 行）**——训练第一步用首个 batch 的随机样本**直接赋值** codebook（`tf.assign`，非梯度更新）。码字从数据分布出发而不是随机噪声，从源头减少"初始就无人认领"的码字。
+
+**防线 2：commitment loss（③，153 行）**——encoder 输出贴住码字，间接让每个码字的"势力范围"稳定，减少边界抖动导致的选中漂移。
+
+**防线 3：diversity loss 拉活死码（170-181 行）**——正面强攻死锁：
+
+```python
+dead_mask = ema_usage < 1.0                       # EMA 判定死码
+random_targets = sg(gather(inputs, random_idx))   # batch 内随机采样
+loss_diversity = Σ dead_mask × ‖codebook − random_targets‖² / (num_dead + ε)
+```
+
+对每个死码，把它拉向一个**随机采样的 encoder 输出**（sg 保证只动 codebook 不反过来扰动 encoder）。直觉：把无人认领的码字直接搬到数据点旁边——下一个 batch 它就可能被 argmin 选中，死锁打破，②的常规梯度接管。注意分母 `num_dead` 做了归一化，死码数量波动时损失量级稳定。
+
+**防线 4：EMA 死码检测的超参调优（165-172 行）**——检测器本身的灵敏度：`ema_usage` 以 decay=0.95 跟踪（`new = 0.95·old + 0.05·batch_usage`），阈值 1.0 判死。Round 2 的两组调优：decay 0.99→0.95（约 20 个 batch 就能识别新死码，而不是 ~100 个）、阈值 0.5→1.0（让"低频但不为零"的码字也参与复活）。检测越快越宽，防线 3 介入越早。
+
+**为什么 entropy loss（183-192 行）没有成为第五道防线**：它基于 soft assignment（`softmax(-distance)`）的平均分布算 `max_entropy − entropy`，理论上鼓励码字使用均匀。但 v4c 实测**判负**——unique 反而崩到 6.7%。事后归因：soft 梯度推着 encoder 输出向"使用均匀"挪动，反而干扰了语义聚类本身的目标（把语义相近的样本硬拆给不同码字）。**结构指标（均匀使用）不等于语义指标（好聚类）**——这与 1.4 节"代理指标 ≠ 收益"的方法论教训完全同构。
+
+最终效果（v4g 生产版）：L0/L1/L2 码本使用率 90.9% / 94.0% / 92.4%，死码问题基本治理。
+
 
 #### 评估体系：训练循环内建的六类指标（build_rq_vae_metrics，323-419 行）
 
