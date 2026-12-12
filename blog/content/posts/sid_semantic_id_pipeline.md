@@ -65,6 +65,104 @@ normalize_layers: [0, 1]    # 分层归一化：仅 L0/L1 用余弦选码（v4e 
 optimizer: Adagrad lr=0.02
 ```
 
+### 1.2.1 模型架构详解（源码级）
+
+代码：`model_train/deeprank/models/rq_vae.py`（注册名 `rq_vae`，TF1.x，`VectorQuantizer` + `RQVAE` 两个类）。整体数据流：
+
+```text
+item embedding 512 维 (dense_feat)
+        │
+        ▼
+┌──────────────────────┐
+│ Encoder (DNN)        │  [512, 64]：512 → 64，把输入压到码本维度
+└──────────────────────┘
+        │ encoder_output [B, 64]
+        ▼ residual（初始残差 = encoder 输出）
+┌─────────────────────────────────────────────────────┐
+│ 残差量化循环 × 4 层（residual_quantizer_0 … 3）         │
+│                                                     │
+│  ┌───────────────────────────────────────────┐      │
+│  │ VectorQuantizer（每层一个独立 codebook）    │      │
+│  │                                           │      │
+│  │  ① 算距离 [B,64]×[K,64] → [B,K] 欧氏距离  │      │
+│  │  ② argmin → semantic_id [B]              │      │
+│  │  ③ gather → quantized [B,64]             │      │
+│  │  ④ STE: quantized_st = x + sg(q - x)     │      │
+│  └───────────────────────────────────────────┘      │
+│        │                                           │
+│  residual ← residual − quantized_raw               │
+│  （下一层继续量化这个残差）                            │
+└─────────────────────────────────────────────────────┘
+        │
+        ├──→ semantic_ids [B, 4]（每层一个 [0,255] 索引 = SID）
+        │
+        └──→ quantized_concat [B, 4×64]
+                │
+                ▼
+        ┌──────────────────────┐
+        │ Decoder (DNN)        │  [64, 512]：256 → 512，重构原 embedding
+        └──────────────────────┘
+                │
+                ▼
+        reconstruction loss = MSE(dense_feat, decoder_output)
+```
+
+#### Encoder / Decoder：一对对称的瓶颈
+
+`DNN([512, 64])` 把 512 维 embedding 压到 64 维（= `codebook_embedding_dim`），`DNN([64, 512])` 再从量化向量的拼接（4×64=256 维）还原回 512 维。瓶颈卡在 64 维——这是「量化发生在低维空间」的关键设计：码本查找的复杂度 O(B×K×64) 远小于直接在 512 维上量化，且 64 维已足够承载语义（v4 全系列重构 cosine 稳定在 0.552 的容量天花板正是这个瓶颈决定的）。
+
+#### VectorQuantizer：单层量化器的六个步骤（call 方法，117-203 行）
+
+每层量化器持有**独立的** codebook `[256, 64]`，前向传播：
+
+1. **kmeans 冷启动**（`codebook_init_method=kmeans` 时，仅训练第一步）：从首个 batch 随机采 256 个 encoder 输出直接赋值给 codebook（`cb_initialized` 标记保证只执行一次）——码字从数据分布出发，而不是随机噪声，避免了训练早期大量码字无人认领；
+2. **距离计算**：`[B,1,64]` 与 `[1,K,64]` 广播相减得到 `[B,K]` 欧氏距离矩阵（展开式 `‖x‖²+‖q‖²−2x·q` 的直接实现）；
+3. **最近邻分配**：`argmin` 得到每个样本的 `semantic_id [B]`——这就是 SID 在这一层的取值；
+4. **量化**：`gather` 取出对应码字 `quantized [B,64]`；
+5. **直通估计（STE）**：`quantized_st = input + stop_gradient(quantized − input)`——前向时值等于量化结果、反向时梯度直通到 encoder，解决 argmin 不可导的问题（`use_quantized_vectors_st` 开关，默认开）；
+6. **损失计算**（见下）。
+
+#### 残差量化：为什么 4 层、每层在补什么
+
+主循环（`forward` 245-275 行）维护一个 `residual` 变量：初始为 encoder 输出，每层量化后 `residual -= quantized_raw`，交给下一层。效果是：
+
+- **L0** 量化原向量的主体 → 码字承担「粗粒度语义」（类目级聚类）；
+- **L1** 量化 L0 没吃掉的残差 → 「次级语义」（同大类内的细分）；
+- **L2/L3** 逐层逼近剩余细节 → 同簇内 item 的区分度来源。
+
+这就是 SID「层级语义」的机制本质：**浅层码字是粗分类，深层码字是细修正**。评估指标 `layer_N_residual_reduction_ratio`（残差衰减率，见 metrics）直接量化了每层「吃掉多少残差」。
+
+#### 损失函数：四项各自的用途（losses 组装，290-301 行）
+
+```python
+losses = MSE(dense_feat, decoder_output)                # ① 重构
+       + 0.25 × Σ_l ‖sg(x_l) − q_l‖²                    # ② codebook：拉码字向数据
+       + 0.01 × Σ_l ‖sg(q_l) − x_l‖²                    # ③ commitment：拉 encoder 输出向码字
+       + 0.1  × Σ_l diversity_loss_l                    # ④ 死码复活（仅训练态）
+```
+
+- **②/③ 是一对作用力相反的损失**（靠 `stop_gradient` 隔离各自的梯度方向）：② 让 codebook 追数据、③ 让数据追 codebook，权重 0.25 vs 0.01 的不对称是「码本主动适配」的取舍；
+- **④ diversity loss 是死码治理**（EMA 检测 + 拉活）：`ema_usage` 以 0.95 的 decay 跟踪每个码字的使用频率，低于阈值 1.0 的判为死码（`dead_mask`），把死码码字**拉向 batch 内随机采样的 encoder 输出**——等于强行把无人认领的码字搬到数据密集区复活。Round 2 调优记录：EMA decay 从 0.99 加快到 0.95、dead 阈值从 0.5 提到 1.0，都是为了让死码更早被发现、更多参与复活；
+- **entropy loss**（`loss_entropy`，v4c 实验）基于 soft assignment 的平均分布算 `max_entropy − entropy`，鼓励码字使用均匀化——**但 v4c 实测判负回滚**（unique 反而崩到 6.7%），生产配置中该项权重为 0，代码保留仅为实验复现。
+
+#### 评估体系：训练循环内建的六类指标（build_rq_vae_metrics，323-419 行）
+
+eval 模式下（308-317 行把中间张量全部导出），metrics 覆盖：
+
+| 指标 | 含义 | 对应质量维度 |
+|---|---|---|
+| `reconstruction_cosine` / `reconstruction_mse` | 重构保真 | ① 必要条件 |
+| `layer_N_codebook_usage_rate` | 每层码本使用率（直方图统计非零桶占比） | ② 结构 |
+| `layer_N_avg_quantization_distance` | 每层最近邻距离（越小=该层拟合越好） | ① |
+| `layer_N_quantization_mse` | 每层量化误差 | ① |
+| `layer_N_residual_norm_mean` / `next_residual_norm_mean` | 量化前后残差范数 | ② |
+| `layer_N_residual_reduction_ratio` | 残差衰减率（该层吃掉的残差比例） | ② |
+
+这套「整体 + 分层」的指标设计让 1.3 节的版本演进有了逐层归因能力——比如 v5a 扩容后 recon 微升但 L0 使用率暴跌（83%→19%），可以直接定位到「L0 码本坍缩」而非笼统的「模型变差」。
+
+> 注：本节基于基础版 `rq_vae.py` 源码（kmeans 初始化 + 四项损失 + STE）；1.2 配置中的 `normalize_layers: [0, 1]`（v4e 分层归一化选码）是该版本之上的迭代改动，不在本文件中，其机制见 1.3 版本演进表。
+
+
 ### 1.3 版本演进：一轮一变量的实验纪律
 
 | 版本 | 唯一改动 | Gate 判定 |
