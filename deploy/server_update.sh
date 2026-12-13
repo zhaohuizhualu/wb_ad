@@ -1,71 +1,82 @@
 #!/bin/bash
 # ============================================================
-# 服务器日常更新脚本（ubuntu 用户执行，无需 sudo）
-# 用法：ssh 服务器后执行  ./deploy/server_update.sh
-# 流程：git pull -> 依赖检查 -> 重建前端 -> 重启服务
-# 数据库(db.sqlite3)不入 git，不会被覆盖
+# 服务器更新脚本
+#   手动执行：./deploy/server_update.sh
+#   自动执行：由 wb-auto-update.timer 每 2 分钟触发
+# 行为：pull 后若远端无新提交则秒退（不重建、不重启）；
+#       有新提交才重建变化的前端并重启服务。
+# 数据库(db.sqlite3)不入 git，不会被覆盖。
 # ============================================================
 set -e
 cd "$(dirname "$0")/.."
 APP_DIR=$(pwd)
 
+# 并发保护：手动与定时共用同一把锁，避免重复构建/重启
+exec 9>/run/wb-update.lock
+if ! flock -n 9; then
+  echo "已有更新进程在运行，本次跳过 $(date '+%H:%M:%S')"
+  exit 0
+fi
+
 echo "========================================"
 echo "  wb_ad 更新  $(date '+%H:%M:%S')"
 echo "========================================"
 
-# ---------- 1. 拉取代码（多源自动降级） ----------
-# 直连/单一镜像在国内都是间歇性可用，失败自动换下一个源重试。
+# ---------- 1. 拉取代码（优先用上次成功的源，失败自动降级） ----------
 echo "[1/4] git pull..."
-pull_ok=0
-try_pull() {
-  # 尝试当前 origin 拉取；成功返回0
-  if timeout 60 git pull --ff-only 2>&1; then
-    return 0
-  fi
-  return 1
-}
-
-# 依次尝试：当前配置的 origin -> 直连 -> gh-proxy.com -> ghfast.top
-MIRRORS=(
-  "https://github.com"
-  "https://gh-proxy.com/https://github.com"
-  "https://ghfast.top/https://github.com"
+BEFORE=$(git rev-parse HEAD)
+CURRENT=$(git remote get-url origin 2>/dev/null || true)
+MIRRORS=()
+[ -n "$CURRENT" ] && MIRRORS+=("$CURRENT")
+MIRRORS+=(
+  "https://github.com/zhaohuizhualu/wb_ad.git"
+  "https://gh-proxy.com/https://github.com/zhaohuizhualu/wb_ad.git"
+  "https://ghfast.top/https://github.com/zhaohuizhualu/wb_ad.git"
 )
-for base in "${MIRRORS[@]}"; do
-  git remote set-url origin "${base}/zhaohuizhualu/wb_ad.git"
-  echo "  尝试源: ${base}"
+pull_ok=0
+for url in "${MIRRORS[@]}"; do
+  git remote set-url origin "$url"
+  echo "  尝试源: $url"
   if timeout 90 git pull --ff-only 2>&1; then
     pull_ok=1
-    echo "  ✓ 拉取成功（源: ${base}）"
+    echo "  ✓ 拉取成功"
     break
   fi
-  echo "  ✗ 该源失败，换下一个..."
+  echo "  ✗ 失败，换下一个源..."
 done
 
 if [ "$pull_ok" -ne 1 ]; then
-  echo "所有源均拉取失败。可稍后重试，或手动执行:"
-  echo "  git remote set-url origin https://github.com/zhaohuizhualu/wb_ad.git"
+  echo "所有源均拉取失败，稍后自动重试。"
   exit 1
 fi
 
-# ---------- 2. 后端依赖（requirements.txt 有变化才重装） ----------
+AFTER=$(git rev-parse HEAD)
+if [ "$BEFORE" = "$AFTER" ]; then
+  echo "已是最新（${BEFORE:0:7}），无需重建与重启。完成。"
+  exit 0
+fi
+echo "  更新到 ${AFTER:0:7}"
+
+# 本次 pull 引入的变更文件（用于按变化范围重建）
+CHANGED_FILES=$(git diff --name-only "$BEFORE" "$AFTER")
+
+# ---------- 2. 后端依赖 ----------
 echo "[2/4] 检查后端依赖..."
-if git diff HEAD@{1} --name-only 2>/dev/null | grep -q "requirements.txt"; then
-  echo "  requirements.txt 有变化，重装依赖..."
+if echo "$CHANGED_FILES" | grep -q "requirements.txt"; then
   ./venv/bin/pip install --quiet -r financial-dashboard/backend/requirements.txt
+  echo "  requirements.txt 有变化，已重装"
 else
   echo "  无变化，跳过"
 fi
 
-# ---------- 3. 前端（有代码变化才重建） ----------
-CHANGED_DASH=$(git diff HEAD@{1} --name-only 2>/dev/null | grep -c "financial-dashboard/frontend" || true)
-CHANGED_BLOG=$(git diff HEAD@{1} --name-only 2>/dev/null | grep -c "^blog/" || true)
-
+# ---------- 3. 前端（有变化才重建） ----------
+CHANGED_DASH=$(echo "$CHANGED_FILES" | grep -c "financial-dashboard/frontend" || true)
+CHANGED_BLOG=$(echo "$CHANGED_FILES" | grep -c "^blog/" || true)
 export NODE_OPTIONS="--max-old-space-size=1536"
 
 if [ "$CHANGED_DASH" -gt 0 ]; then
-  echo "[3/4] 重建财务前端（$CHANGED_DASH 个文件变化）..."
-  cd $APP_DIR/financial-dashboard/frontend
+  echo "[3/4] 重建财务前端（$CHANGED_DASH 个文件）..."
+  cd "$APP_DIR/financial-dashboard/frontend"
   npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
   npm run build
 else
@@ -73,8 +84,8 @@ else
 fi
 
 if [ "$CHANGED_BLOG" -gt 0 ]; then
-  echo "      重建博客前端（$CHANGED_BLOG 个文件变化）..."
-  cd $APP_DIR/blog/frontend
+  echo "      重建博客前端（$CHANGED_BLOG 个文件）..."
+  cd "$APP_DIR/blog/frontend"
   npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
   npm run build
 else
@@ -83,7 +94,7 @@ fi
 
 # ---------- 4. 重启服务 ----------
 echo "[4/4] 重启服务..."
-cd $APP_DIR
+cd "$APP_DIR"
 sudo systemctl restart wb-backend wb-dashboard wb-blog wb-gateway
 sleep 5
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=wb_ad auto update (pull + rebuild + restart)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/wb_ad
+ExecStart=/bin/bash /opt/wb_ad/deploy/server_update.sh
+# 以 root 运行（systemd 默认），脚本内 sudo systemctl restart 无需密码

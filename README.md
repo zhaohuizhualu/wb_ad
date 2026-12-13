@@ -30,6 +30,20 @@
 
 ### 发布代码 / 文章（本地 → 服务器）
 
+**推荐：服务器自动更新（只需配置一次）**
+
+服务器上以 root 启用 systemd 定时器：
+
+```bash
+sudo bash /opt/wb_ad/deploy/setup_auto_update.sh
+```
+
+之后本地每次 `git push`，服务器会在 2 分钟内自动 pull + 重建变化的前端 + 重启服务。
+无新提交时脚本秒退，不会重建或重启。查看日志：`journalctl -u wb-auto-update.service -f`。
+关闭自动更新：`sudo systemctl disable --now wb-auto-update.timer`。
+
+**手动更新（未启用自动更新时）**
+
 ```bash
 # 1. 本地改完代码/文章后
 git add -A && git commit -m "..." && git push
@@ -38,6 +52,9 @@ git add -A && git commit -m "..." && git push
 ssh ubuntu@119.45.220.74
 /opt/wb_ad/deploy/server_update.sh
 ```
+
+两种方式的更新逻辑相同：`deploy/server_update.sh` 会检查远端是否有新提交，
+有变化才重建，无变化直接跳过。手动与定时器共用一把锁，不会并发执行。
 
 ### 同步数据
 
