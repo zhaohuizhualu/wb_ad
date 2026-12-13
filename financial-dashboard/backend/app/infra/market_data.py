@@ -290,6 +290,36 @@ def fetch_realtime_valuation(code: str) -> dict:
 # 股息率
 # ======================================================================
 
+def fetch_dividend_records(code: str) -> list:
+    """A 股历史分红原始记录（除息日倒序），港美股返回空列表。
+
+    供历年股息率与近 12 个月股息率共用同一份抓取，避免两处请求口径漂移。
+    字段口径：REPORT_DATE=报告年度，PRETAX_BONUS_RMB=每 10 股税前派息。
+    """
+    c = code.upper()
+    if not c.endswith(A_SHARE_SUFFIXES):
+        return []
+    try:
+        resp = requests.get(
+            EASTMONEY_BONUS_URL,
+            params={
+                "reportName": "RPT_SHAREBONUS_DET",
+                "columns": "ALL",
+                "filter": '(SECURITY_CODE="%s")' % c.split(".")[0],
+                "pageNumber": 1,
+                "pageSize": 50,
+                "sortColumns": "EX_DIVIDEND_DATE",
+                "sortTypes": "-1",
+            },
+            headers=EASTMONEY_HEADERS,
+            timeout=10,
+        )
+        return (resp.json().get("result") or {}).get("data") or []
+    except Exception as e:
+        logger.warning("获取 {} 历史分红记录失败: {}", code, e)
+        return []
+
+
 def fetch_dividend_yield(code: str):
     """近 12 个月每股分红合计 → 股息率(%)。
 

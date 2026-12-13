@@ -38,6 +38,7 @@ EXPECTED_ROUTES = {
     "DELETE /api/closed-options/{item_id}",
     "GET /api/screener",
     "GET /api/valuation",
+    "GET /api/dividend-yield-history",
     "GET /api/decision-logs",
     "POST /api/decision-logs",
     "PUT /api/decision-logs/{log_id}",

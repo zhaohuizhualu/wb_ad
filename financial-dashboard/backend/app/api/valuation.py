@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.services.valuation import ValuationService
+from app.services.dividend_history import DividendHistoryService
 
 router = APIRouter()
 
@@ -16,10 +17,23 @@ def get_service(db: Session = Depends(get_db)) -> ValuationService:
     return ValuationService(db)
 
 
+def get_dividend_service(db: Session = Depends(get_db)) -> DividendHistoryService:
+    return DividendHistoryService(db)
+
+
 @router.get("/valuation")
 def get_valuation(code: str = Query(...), service: ValuationService = Depends(get_service)):
     """公司详情页：估值快照 + 近十年质量指标（双货币口径）。"""
     return service.snapshot(code)
+
+
+@router.get("/dividend-yield-history")
+def dividend_yield_history(
+    code: str = Query(...),
+    service: DividendHistoryService = Depends(get_dividend_service),
+):
+    """公司详情页：历年股息率（每股派息 / 当年年末收盘价）。"""
+    return service.history(code)
 
 
 @router.get("/portfolio/ytd-compare")

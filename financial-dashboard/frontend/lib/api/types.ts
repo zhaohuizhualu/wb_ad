@@ -300,3 +300,18 @@ export interface ClosedOption {
   holding_days: number | null
   annualized: number | null
 }
+
+// ---------- Dividend Yield History Types ----------
+
+export interface DividendYearPoint {
+  year: number
+  dividend: number
+  year_end_close: number | null
+  yield_pct: number | null
+}
+
+export interface DividendYieldResponse {
+  code: string
+  supported: boolean
+  series: DividendYearPoint[]
+}

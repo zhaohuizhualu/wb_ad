@@ -30,6 +30,7 @@ const FUNCTION_NAMES = [
   'getPortfolioSummary',
   // valuation
   'getValuation',
+  'getDividendYieldHistory',
   'getYtdCompare',
   'getLookThrough',
   // decision logs

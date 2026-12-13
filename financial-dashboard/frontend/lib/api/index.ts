@@ -8,7 +8,7 @@
 
 export { getMetrics, getQuarterlyMetrics, getCompanies, addCompany, getBusinessUpdates, refreshCompanyData, stockSearch } from './companies'
 export { getPortfolio, addPortfolioItem, updatePortfolioItem, deletePortfolioItem, refreshPortfolioPrices, getPortfolioSummary } from './portfolio'
-export { getValuation, getYtdCompare, getLookThrough } from './valuation'
+export { getValuation, getYtdCompare, getLookThrough, getDividendYieldHistory } from './valuation'
 export { getDecisionLogs, addDecisionLog, updateDecisionLog, deleteDecisionLog } from './decisionLogs'
 export { getDividends, addDividend, updateDividend, deleteDividend } from './dividends'
 export { getClosedStocks, addClosedStock, updateClosedStock, deleteClosedStock, getClosedOptions, addClosedOption, updateClosedOption, deleteClosedOption } from './closed'
