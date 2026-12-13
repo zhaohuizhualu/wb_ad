@@ -135,3 +135,139 @@ CPL 转化标签存在约 14 天延迟归因，任何近期样本的 label 都�
 - 自学能力强，能快速学习新技术；具备从物理研究带来的机制分析素养，习惯"假设 → 实验 → 证伪 → 修正"的严谨工作方式
 - 认真负责，严谨好学，抗压能力强，具有较强的适应力
 - 积极向上，乐观，热情开朗，兴趣爱好广泛，与人相处融洽
+
+---
+
+## English Version
+
+Below is the same résumé in English.
+
+### Basic Information
+
+- **Huizhu Zhao** · Senior Algorithm Engineer
+- 10 years of experience in machine learning, recommendation, and advertising
+- Born: October 1990
+- Phone: +86 18001090187
+- Email: zhaohuizhu@alu.ruc.edu.cn
+
+### Skills
+
+- Strong in Python and C++. Comfortable with both PyTorch and TensorFlow 1.x (Keras), including rebuilding models.
+- Hands-on with distributed training and online serving: multi-GPU training, hourly model updates, predictor services, and Redis vector caches.
+- Solid grasp of the main ad-ranking models: DeepFM, ESMM, STAR (multi-scenario), PPNet, DSSM (two-tower), GSU/ESU long-sequence attention, and delayed-feedback modeling. Also familiar with semantic IDs and generative recommendation (RQ-VAE, autoregressive generation, beam search).
+- Experienced with Spark, MapReduce, and Hive SQL for large data pipelines.
+- Comfortable with Linux and Git. Careful, experiment-driven approach: paired tests, ablations, and power analysis.
+- CET-6; able to read English research papers.
+
+### Education
+
+- **M.Sc., Theoretical Physics** — Renmin University of China, Sep 2012 – Jul 2015
+  - Outstanding Master's Graduate of Beijing; National Graduate Scholarship
+- **B.Eng., Engineering Management** — Hebei University of Technology, Sep 2008 – Jul 2012
+  - First prize, Tianjin College Mathematics Competition; third prize, National College Mathematics Competition (regional); second prize, Tianjin College Physics Competition
+
+### Work Experience
+
+**Sina Weibo — Senior Algorithm Engineer (Sep 2021 – present)**
+
+- Work on ranking models for Weibo ads: CPL (sales leads), follower growth, app deep conversions, and e-commerce traffic.
+- Led a systematic review and rebuild of the model stack, and set up a "measure first" approach to experiments.
+- Moved data-to-model time from 4 hours to 1 hour (near-line learning).
+- Migrated core models from TensorFlow to PyTorch.
+- Built an online system for creative selection with a two-tower model.
+- Built a semantic-ID (SID) pipeline from scratch: RQ-VAE quantization → sequence-to-sequence interest prediction → ranking features.
+
+**BIGO — Senior Algorithm Engineer (Aug 2019 – Sep 2021)**
+
+- Built and improved the reranking stage of Likee short-video recommendation from scratch: content diversity, mixed and feature queues, and session strategies.
+- Several strategies were rolled out worldwide, lifting total user time by about 12%.
+- Named a top 10% performer of the year in 2020.
+
+**Alibaba — Data Technology & Products, Senior Algorithm Engineer (Mar 2018 – Sep 2019)**
+
+- Built a recommendation service for likely new customers of retail brands, using a user–brand–store DNN model.
+- Covered 30+ brands and 1,000+ stores; cut average customer acquisition cost by 23%, with driven deals making up 12% of store sales in the same period.
+
+**XtalPi (QuantumPharm) — Algorithm Engineer (Jan 2016 – Mar 2018)**
+
+- Led the machine learning group. Applied deep learning to drug discovery: VAE-generated molecule libraries, QSAR models, and protein folding and binding-affinity prediction.
+- Built a TensorFlow-based framework (CNN, RNN, GNN).
+
+### Projects
+
+**CPL ad ranking: STAR multi-scenario + multimodal long sequence (Weibo)**
+
+*Stack: DeepFM · STAR · PPNet · GSU/ESU · hourly model updates*
+
+- Designed and iterated the main CPL ranking model: a DeepFM base (50M hashed vocabulary, 8-dim shared embeddings, sqrt pooling), two-domain STAR with separate FCN parameters per layer, PPNet gates generated from user features, plus SimTier multimodal scores and GSU+ESU long-sequence attention.
+- Solved engineering issues under hourly updates: a fixed vocabulary and consistent BatchNorm between training and serving.
+
+**CPL Mix conversion: two-stage training under delayed feedback (Weibo)**
+
+*Stack: PyTorch · PEPNET_STAR (Wide+FM+Deep+PPNet) · delayed feedback · full-target offline evaluation*
+
+- CPL conversion labels arrive about 14 days late, so recent samples are censored. I diagnosed and improved the model:
+- Built two training stages: a "day" model on fully attributed (T-14) samples, updated daily, and a "minute" model on a recent window, updated every hour. Each minute round restarts from the latest day model to avoid drift.
+- Separated two kinds of negative sampling (extra negatives to compensate for late attribution vs. fixed 0.05 sampling for cost) and linked them to the serving calibration formula. Pointed out risks such as fixed attribution buckets and inconsistent sample-age definitions.
+- Optimized for the 14-day conversion probability P(Y₁₄=1|X) and built an offline evaluation covering four targets. Led the TensorFlow → PyTorch rewrite.
+
+**Creative selection with two towers: DSSM + gate (Weibo)**
+
+*Stack: DSSM two-tower · scene gate · versioned Redis vector cache · predictor serving*
+
+- Built the online creative-selection system from scratch. Trained a user tower (LR+FM+DNN → 8-dim vector + user bias) together with an ad tower.
+- One set of weights, two export views: the user tower runs online in predictor for real-time vectors; the ad tower runs offline in batches and writes creative vectors to Redis, with several versions for A/B tests.
+- The online service picks the best creative using sigmoid(cosine × 10 + user_bias).
+
+**Semantic IDs: bringing content understanding into ad ranking (Weibo)**
+
+*Stack: RQ-VAE · hand-written PyTorch Transformer · beam search · Hadoop Streaming · 1B samples per day*
+
+- Built the full generative chain from scratch: item embedding → semantic ID → generative interest prediction → ranking features. It has three parts:
+- **RQ-VAE quantization:** turned 512-dim item embeddings into a 4-level, 256-code hierarchical semantic ID (about 5.7M items). Ran 12 rounds, changing one thing at a time. Used layer normalization to pick codes, a diversity loss to fix dead codes, and embedding-level dedup (15.4M → 5.7M, removing 64% of duplicate samples). Code use reached over 90%, and semantic-neighbor lift hit 32.8x, a new best. We also found counter-intuitive facts: Adam collapsed the codebook, so Adagrad was needed.
+- **Seq2seq prediction:** hand-wrote a ~1,280-line PyTorch Transformer (3+3 layers, beam search top-20) that models "the next interest" as autoregressive SID generation. Pruning invalid SID prefixes inside the beam cut invalid candidates from 1.7M to 7k. Replaced explode+shuffle SID translation with a map-only dictionary broadcast, making data prep 4.7× faster for about 1B samples a day.
+- **Ranking integration and decision:** added three SID features (next, target, hist) to the CPL conversion model, with both discrete-match and continuous-similarity versions. After measuring the noise floor with AA retraining (±0.07pt), ran 8 ablation rounds and used a within-ad test on 1.01B impressions to make the call. The result was "flat", so we stopped the effort.
+- **Method:** built a four-part SID quality framework (reconstruction fidelity, structure, semantic consistency, downstream impact, with a Simpson correction for lift). Stuck to a simple rule: measure the noise first, change one thing at a time, and check gates early. An upstream win is not always a business win — ending a direction cheaply was the most valuable result of this work.
+
+**CTR prediction: systematic diagnosis and tuning (Weibo)**
+
+*Stack: TensorFlow 1.x · incremental learning · 50M sparse vocabulary · 100M samples a day · hourly training chain · two GPUs*
+
+- Model iteration had stalled (several structure changes landed within ±3bp); the goal was +100bp AUC. I rebuilt the whole loop around "measure first":
+- Wrote a checkpoint-audit tool (parameter drift, Adagrad accumulator audit) and a group-mask ablation pipeline on a frozen model (216 feature slots × 18 semantic groups × 12 parallel chains). This gave the first full map of feature value: the top features carried 20% of the information, while 30% of groups did nothing.
+- The accumulator audit showed sparse embeddings had a constant effective learning rate that never decayed, so long-tail features could not memorize. Ran a dose-response study over 5 orders of magnitude to find the best setting. One hyperparameter change gave +13.7bp AUC on full traffic (won in all 80 evaluation windows, confirmed over 27 days) — more than all earlier structure wins combined.
+- Led the UPE prototype-representation module through 12 controlled versions (gate rewrites, a prototype library, vector gates; +2.9bp across 80 paired windows) and set a strict rule for incremental-chain experiments (cold-start alignment, paired windows, repeated checks at several time points).
+- Used two checks — deleting features during training and masking them during serving — to show id-type features had no memory value. This allowed feature slimming (removed 6×50M embedding capacity with no accuracy loss) and a move to "periodic full retrain + incremental fine-tune".
+
+**Near-line learning upgrade (Weibo)**
+
+- Improved the ranking data and training codebase for better modularity and robustness, supporting parallel work across business lines.
+- Joined the near-line learning upgrade, cutting data-to-model time from 4 hours to 1 hour.
+- Worked on app deep-conversion models: merged several deep paths into one multi-task model with shared parameters, moved to ESMM+Transformer, and trained on the full sample space to match online serving.
+- Designed dynamic negative sampling for ranking (sampling rate by campaign size plus dynamic loss weighting) so the model's prediction gap stayed stable.
+
+**Likee recommendation diversity (BIGO)**
+
+- Fixed the problem of too many similar videos in reranking: rule-based spreading by tags, slow-in/fast-out for trusted and untrusted interests, MMR/DPP using tags and video embeddings, and reinforcement learning for session-level diversity.
+- Lifted user time by 8% and retention by 5%.
+
+**New-retail store customer recommendation (Alibaba)**
+
+- Covered about 500 brands and 200,000 smart stores; produced about 1B likely store customers a day from nearly 100B samples.
+- Two stages: recall (rules, collaborative filtering) then rank (DNN, XGBoost). Supported marketing for 1,000+ stores, with over 50% becoming routine operations; cut average customer acquisition cost by 23%.
+
+**Molecular property prediction (XtalPi)**
+
+- Built a graph convolutional model (Graph CNN) over molecular topology, convolving over atom and bond information to learn representations for classification and regression.
+- Kept the model order-invariant, giving better generalization than traditional machine learning models.
+
+### Publications
+
+- Deviation from the Maxwell-Cattaneo law: the role of the asymmetric interactions. **Huizhu Zhao**, Lei Wang. *Phys. Rev. E* **92**, 042136
+- Heat-current correlation loss induced by finite-size effects in a one-dimensional nonlinear lattice. Lei Wang, Lubo Xu, **Huizhu Zhao**. *Phys. Rev. E* **91**, 012110
+
+### Self Assessment
+
+- A fast, self-directed learner. My physics background gave me a mechanism-first mindset: hypothesis → experiment → disproof → revision.
+- Careful and responsible, able to work well under pressure and in changing situations.
+- Positive and easy to work with, with a wide range of interests.
