@@ -8,3 +8,8 @@ Type=oneshot
 WorkingDirectory=/opt/wb_ad
 ExecStart=/bin/bash /opt/wb_ad/deploy/server_update.sh
 # 以 root 运行（systemd 默认），脚本内 sudo systemctl restart 无需密码
+# root 与仓库属主(ubuntu)不同，git 会拒绝操作（dubious ownership），
+# 用环境变量声明 safe.directory，随代码走、不依赖服务器上的 git 全局配置
+Environment=GIT_CONFIG_COUNT=1
+Environment=GIT_CONFIG_KEY_0=safe.directory
+Environment=GIT_CONFIG_VALUE_0=/opt/wb_ad
