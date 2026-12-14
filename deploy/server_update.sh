@@ -39,7 +39,11 @@ pull_ok=0
 for url in "${MIRRORS[@]}"; do
   git remote set-url origin "$url"
   echo "  尝试源: $url"
-  if timeout 90 git pull --ff-only 2>&1; then
+  # --ff-only + 显式 no-rebase：服务器可能配置了 pull.rebase=true，
+  # rebase 模式下工作区有本地改动（如 npm install 动过 package-lock.json）
+  # 会直接拒绝 pull。ff 模式下未跟踪文件不受影响，已跟踪文件冲突时
+  # 报错跳过本源，等下次人工处理，不自动 stash 丢弃服务器侧改动。
+  if timeout 90 git -c pull.rebase=false pull --ff-only 2>&1; then
     pull_ok=1
     echo "  ✓ 拉取成功"
     break

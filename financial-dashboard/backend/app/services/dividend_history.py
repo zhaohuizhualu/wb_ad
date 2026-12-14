@@ -15,8 +15,12 @@ SUPPORTED_SUFFIXES = (".SH", ".SZ", ".BJ")
 
 
 def year_end_close(code: str, year: int):
-    """取某年年末收盘价，供测试打桩与上层调用。"""
-    price, _ = kline.get_year_end_close(to_secid(code), year)
+    """取某年年末收盘价（不复权真实价），供测试打桩与上层调用。
+
+    股息率分母必须用不复权价：前复权以当前价倒推历史价，
+    大额分红的早年会被算成负数（ADR 0009）。
+    """
+    price, _ = kline.get_year_end_close(to_secid(code), year, adjust="raw")
     return price
 
 

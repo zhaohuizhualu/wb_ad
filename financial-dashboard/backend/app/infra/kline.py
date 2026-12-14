@@ -92,8 +92,13 @@ def tencent_realtime_quote(symbol: str):
         return None
 
 
-def _tencent_kline(secid: str, beg: str, end: str) -> list:
-    """腾讯 ifzq 历史 K 线（3 次重试）。该域名有 WAF 风控，密集调用会被封。"""
+def _tencent_kline(secid: str, beg: str, end: str, adjust: str = "qfq") -> list:
+    """腾讯 ifzq 历史 K 线（3 次重试）。该域名有 WAF 风控，密集调用会被封。
+
+    adjust: "qfq" 前复权（YTD 等收益率场景）；"raw" 不复权（真实成交价，
+    股息率分母必须用不复权价——前复权以当前价倒推历史，大额分红会把
+    早年价格推成负数/失真）。腾讯接口复权参数留空即不复权。
+    """
     symbol = _secid_to_tencent(secid)
     if not symbol:
         return []
@@ -103,7 +108,7 @@ def _tencent_kline(secid: str, beg: str, end: str) -> list:
             end_fmt = "%s-%s-%s" % (end[:4], end[4:6], end[6:8])
             resp = requests.get(
                 "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
-                params={"param": "%s,day,%s,%s,320,qfq" % (symbol, beg_fmt, end_fmt)},
+                params={"param": "%s,day,%s,%s,320,%s" % (symbol, beg_fmt, end_fmt, adjust)},
                 headers=EASTMONEY_HEADERS,
                 timeout=10,
             )
@@ -120,18 +125,22 @@ def _tencent_kline(secid: str, beg: str, end: str) -> list:
     return []
 
 
-def fetch_index_kline(secid: str, beg: str, end: str) -> list:
-    """取日 K 收盘价。主源东财 push2his（带熔断），失败降级腾讯 ifzq。"""
+def fetch_index_kline(secid: str, beg: str, end: str, adjust: str = "qfq") -> list:
+    """取日 K 收盘价。主源东财 push2his（带熔断），失败降级腾讯 ifzq。
+
+    adjust 含义同 _tencent_kline："qfq" 前复权，"raw" 不复权。
+    东财 fqt: 1=前复权, 0=不复权。
+    """
     if time.time() < _em_circuit["open_until"]:
         logger.info("东财K线熔断中，{} 直接走腾讯", secid)
-        return _tencent_kline(secid, beg, end)
+        return _tencent_kline(secid, beg, end, adjust)
 
     params = {
         "secid": secid,
         "fields1": "f1,f2,f3",
         "fields2": "f51,f53",   # date, close
         "klt": 101,             # 日线
-        "fqt": 1,
+        "fqt": 0 if adjust == "raw" else 1,
         "beg": beg,
         "end": end,
     }
@@ -154,12 +163,16 @@ def fetch_index_kline(secid: str, beg: str, end: str) -> list:
             _em_circuit["open_until"] = time.time() + 15 * 60
             logger.warning("东财K线连续失败 {} 次，熔断 15 分钟", _em_circuit["fail"])
         logger.warning("东财K线 {} 失败，转腾讯: {}", secid, e)
-        return _tencent_kline(secid, beg, end)
+        return _tencent_kline(secid, beg, end, adjust)
 
 
-def get_year_end_close(secid: str, year: int):
-    """某年最后一个交易日收盘价。"""
-    klines = fetch_index_kline(secid, "%d0101" % year, "%d1231" % year)
+def get_year_end_close(secid: str, year: int, adjust: str = "raw"):
+    """某年最后一个交易日收盘价。
+
+    默认不复权（真实成交价）。股息率分母等历史价格场景必须不复权：
+    前复权以当前价倒推历史，茅台多年大额分红后 2015 年被算成 -79 元。
+    """
+    klines = fetch_index_kline(secid, "%d0101" % year, "%d1231" % year, adjust)
     if klines:
         return klines[-1]["close"], klines[-1]["date"]
     return None, None
