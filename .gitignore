@@ -53,3 +53,5 @@ yarn-error.log*
 
 # Old posts (merged into blog/content/posts/)
 /posts/
+# 部署标记：server_update.sh 成功部署后写入，不入库
+.last-deployed
