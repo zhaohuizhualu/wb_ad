@@ -198,7 +198,11 @@ function PostEditorInner() {
       <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto max-w-6xl px-6 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/blog" className="text-sm text-blue-600 hover:underline">← 返回列表</Link>
+            <div className="flex items-center gap-4">
+              <Link href="/blog" className="text-sm text-blue-600 hover:underline">← 返回列表</Link>
+              {/* 跨应用链接：首页在网关的 / 下（财务 dashboard），绕过 basePath */}
+              <a href="/" target="_top" className="text-sm text-blue-600 hover:underline">🏠 返回首页</a>
+            </div>
             <div className="flex items-center gap-3">
               <button onClick={() => setPreview(!preview)} className={toolBtn}>
                 {preview ? '编辑' : '预览'}

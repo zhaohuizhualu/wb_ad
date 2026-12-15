@@ -15,12 +15,22 @@ export default function BlogHome() {
               <h1 className="text-2xl font-bold">我的博客</h1>
               <p className="mt-1 text-sm text-gray-500">工作记录与技术笔记</p>
             </div>
-            <Link
-              href="/edit"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-blue-700"
-            >
-              ✏️ 写文章
-            </Link>
+            <div className="flex items-center gap-3">
+              {/* 跨应用链接：首页在网关的 / 下（财务 dashboard），绕过 basePath */}
+              <a
+                href="/"
+                target="_top"
+                className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+              >
+                🏠 返回首页
+              </a>
+              <Link
+                href="/edit"
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-blue-700"
+              >
+                ✏️ 写文章
+              </Link>
+            </div>
           </div>
         </div>
       </header>
