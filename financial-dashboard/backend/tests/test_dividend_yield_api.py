@@ -53,10 +53,11 @@ def stub_fetches(monkeypatch):
     ]
     monkeypatch.setattr(service.market_data, "fetch_dividend_records", lambda code: rows)
     prices = {2022: 1500.0, 2023: 1800.0, 2024: 1600.0}
-    # 打桩最底层的 kline 抓取（返回 (price, date)），覆盖 secid 转换与解包路径
+    # 打桩最底层的 kline 抓取（返回 (price, date)），覆盖 secid 转换与解包路径。
+    # adjust 参数是复权口径（股息率传 raw），桩不关心但需兼容签名。
     monkeypatch.setattr(
         service.kline, "get_year_end_close",
-        lambda secid, year: (prices.get(year), "date"),
+        lambda secid, year, adjust="raw": (prices.get(year), "date"),
     )
 
 

@@ -11,7 +11,12 @@ step() { printf '\n\033[1m==> %s\033[0m\n' "$1"; }
 
 step "1/5 后端测试（含 API 契约 / schema 等价 / 结构棘轮 / 迁移）"
 cd "$BE"
-python3 -m pytest -q -p no:pylama
+# 优先用 backend venv（本地 financial-dashboard/backend/venv），没有则回退系统 python3
+if [ -x "$BE/venv/bin/python" ]; then
+  "$BE/venv/bin/python" -m pytest -q -p no:pylama
+else
+  python3 -m pytest -q -p no:pylama
+fi
 
 step "2/5 前端测试（Vitest）"
 cd "$FE"

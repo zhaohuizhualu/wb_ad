@@ -50,9 +50,25 @@ EXPECTED_ROUTES = {
 }
 
 
+def _flatten_routes(routes):
+    """展开路由列表为可读 path/methods/name 的路由对象序列。
+
+    starlette >= 1.10 把 include_router 挂载的子路由包装成 _IncludedRouter
+    （无 path/name 属性，真实路由在 effective_candidates() 返回的
+    _EffectiveRouteContext 里，path 已含 prefix）；旧版直接平铺 Route。
+    两种结构展开成同一视图，路由快照才能跨版本稳定。
+    """
+    for route in routes:
+        candidates = getattr(route, "effective_candidates", None)
+        if candidates is not None:
+            yield from _flatten_routes(candidates())
+        else:
+            yield route
+
+
 def _route_keys(app):
     keys = set()
-    for route in app.routes:
+    for route in _flatten_routes(app.routes):
         path = getattr(route, "path", None)
         if not path:
             continue
@@ -73,7 +89,11 @@ def test_route_surface_unchanged(app_module):
 
 def test_every_route_has_name(app_module):
     """未命名路由会污染 OpenAPI，且多为装饰器挂错的征兆。"""
-    unnamed = [getattr(r, "path", "?") for r in app_module.app.routes if not getattr(r, "name", None)]
+    unnamed = [
+        getattr(r, "path", "?")
+        for r in _flatten_routes(app_module.app.routes)
+        if not getattr(r, "name", None)
+    ]
     assert not unnamed, f"存在未命名路由: {unnamed}"
 
 
