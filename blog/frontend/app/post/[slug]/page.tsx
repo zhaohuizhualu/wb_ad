@@ -1,8 +1,12 @@
 import Link from 'next/link'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
 import rehypeRaw from 'rehype-raw'
 import rehypeHighlight from 'rehype-highlight'
+import rehypeKatex from 'rehype-katex'
+// KaTeX 渲染样式（npm 包内自带 css，无需拷贝字体文件）
+import 'katex/dist/katex.min.css'
 import { getPost } from '@/lib/posts'
 import { notFound } from 'next/navigation'
 import Lightbox from '@/components/Lightbox'
@@ -54,8 +58,8 @@ export default function PostPage({ params }: { params: { slug: string } }) {
         <article className="mx-auto max-w-3xl px-6 py-8">
           <div className="prose-blog">
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeRaw, rehypeHighlight]}
+              remarkPlugins={[remarkGfm, remarkMath]}
+              rehypePlugins={[rehypeRaw, rehypeHighlight, rehypeKatex]}
             >
               {post.content}
             </ReactMarkdown>

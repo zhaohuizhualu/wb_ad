@@ -5,8 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
 import rehypeRaw from 'rehype-raw'
 import rehypeHighlight from 'rehype-highlight'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css'
 
 interface PostData {
   slug: string
@@ -295,7 +298,7 @@ function PostEditorInner() {
         {preview ? (
           <div className="min-h-[60vh] rounded-lg border border-gray-200 bg-white p-8">
             <div className="prose-blog">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeHighlight]}>
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeRaw, rehypeHighlight, rehypeKatex]}>
                 {content}
               </ReactMarkdown>
             </div>
@@ -312,7 +315,7 @@ function PostEditorInner() {
             />
             <div className="min-h-[60vh] overflow-auto rounded-lg border border-gray-200 bg-white p-8">
               <div className="prose-blog">
-                <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeHighlight]}>
+                <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeRaw, rehypeHighlight, rehypeKatex]}>
                   {content}
                 </ReactMarkdown>
               </div>
