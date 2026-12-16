@@ -23,6 +23,7 @@ export function toChartData(response: DividendYieldResponse): DividendYearPoint[
     dividend: point.dividend,
     year_end_close: point.year_end_close,
     yield_pct: point.yield_pct,
+    total_amount: point.total_amount,
   }))
 }
 
@@ -44,4 +45,19 @@ export function prepareDividendChart(
   if (!response || !response.supported) return null
   const points = toChartData(response)
   return hasAnyYield(points) ? points : null
+}
+
+/**
+ * 分红总额图的页面入口（口径见 ADR 0010）。
+ *
+ * 与股息率图共用同一份 series，但判断标准独立：只要任何一年 total_amount>0
+ * 就值得画。即使某年股息率为 null（没年末价、算不出比率），只要派了钱，
+ * 总额仍要显示——两个口径互不牵连。
+ */
+export function prepareDividendAmountChart(
+  response: DividendYieldResponse | null
+): DividendYearPoint[] | null {
+  if (!response || !response.supported) return null
+  const points = toChartData(response)
+  return points.some((p) => p.total_amount > 0) ? points : null
 }

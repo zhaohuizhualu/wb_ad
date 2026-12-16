@@ -23,9 +23,9 @@ import DividendYieldChart from '@/components/company/DividendYieldChart'
 import type { DividendYearPoint } from '@/lib/api'
 
 const data: DividendYearPoint[] = [
-  { year: 2022, dividend: 0, year_end_close: 1500, yield_pct: 0 },
-  { year: 2023, dividend: 30.88, year_end_close: 1800, yield_pct: 1.72 },
-  { year: 2024, dividend: 51.55, year_end_close: 1600, yield_pct: 3.22 },
+  { year: 2022, dividend: 0, year_end_close: 1500, yield_pct: 0, total_amount: 0 },
+  { year: 2023, dividend: 30.88, year_end_close: 1800, yield_pct: 1.72, total_amount: 38.79 },
+  { year: 2024, dividend: 51.55, year_end_close: 1600, yield_pct: 3.22, total_amount: 64.76 },
 ]
 
 describe('DividendYieldChart', () => {

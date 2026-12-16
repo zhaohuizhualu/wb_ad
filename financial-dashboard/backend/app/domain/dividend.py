@@ -75,3 +75,46 @@ def build_yield_series(
             }
         )
     return series
+
+
+def aggregate_amount_by_year(rows) -> dict:
+    """按报告年度聚合分红总金额（单位：元，见 ADR 0010）。
+
+    总额 = 每股派息 × 该记录当年的总股本。
+    - PRETAX_BONUS_RMB 是每 10 股税前派息，需 /10 得每股。
+    - 必须用每条记录自带的 TOTAL_SHARES：总股本逐年变化（回购/增发），
+      统一用当前股本会让历史年份失真。
+    - 只计「实施分配」，预披露/董事会预案等未落地记录排除——总额反映
+      真实派出去的钱。
+    - 按 REPORT_DATE 报告年度归属，同年多次分红（中期+年报）相加。
+    """
+    by_year = {}
+    for row in rows or []:
+        progress = str(row.get("ASSIGN_PROGRESS") or "")
+        if progress != "实施分配":
+            continue
+        year_text = str(row.get("REPORT_DATE") or "")[:4]
+        if not year_text.isdigit():
+            continue
+        bonus_per_10 = _num(row.get("PRETAX_BONUS_RMB"))
+        shares = _num(row.get("TOTAL_SHARES"))
+        if not bonus_per_10 or not shares or shares <= 0:
+            continue
+        year = int(year_text)
+        by_year[year] = by_year.get(year, 0.0) + (bonus_per_10 / 10.0) * shares
+    return by_year
+
+
+def attach_amount_to_series(series: list, amount_by_year: dict) -> list:
+    """给股息率序列每项附加 total_amount（单位：亿元），缺失年份补 0。
+
+    不就地修改入参，也不破坏原有字段——分红总额只是同一份年度序列的
+    另一个维度，前端两张图共用这份数据。
+    """
+    result = []
+    for point in series:
+        item = dict(point)
+        amount_yuan = float(amount_by_year.get(point["year"]) or 0.0)
+        item["total_amount"] = round(amount_yuan / 1e8, 2)
+        result.append(item)
+    return result

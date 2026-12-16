@@ -45,11 +45,12 @@ def annual_years(db_session, company):
 def stub_fetches(monkeypatch):
     from app.services import dividend_history as service
 
-    # 原始分红记录：2023 年报(次年除息) + 2024 中期+年报，2022 无分红
+    # 原始分红记录：2023 年报(次年除息) + 2024 中期+年报，2022 无分红。
+    # 加 TOTAL_SHARES / ASSIGN_PROGRESS 供分红总额口径使用。
     rows = [
-        {"REPORT_DATE": "2023-12-31", "PRETAX_BONUS_RMB": "308.76", "EX_DIVIDEND_DATE": "2024-06-19"},
-        {"REPORT_DATE": "2024-09-30", "PRETAX_BONUS_RMB": "238.82", "EX_DIVIDEND_DATE": "2024-12-20"},
-        {"REPORT_DATE": "2024-12-31", "PRETAX_BONUS_RMB": "276.73", "EX_DIVIDEND_DATE": "2025-06-26"},
+        {"REPORT_DATE": "2023-12-31", "PRETAX_BONUS_RMB": "308.76", "EX_DIVIDEND_DATE": "2024-06-19", "TOTAL_SHARES": "1256197800", "ASSIGN_PROGRESS": "实施分配"},
+        {"REPORT_DATE": "2024-09-30", "PRETAX_BONUS_RMB": "238.82", "EX_DIVIDEND_DATE": "2024-12-20", "TOTAL_SHARES": "1256197800", "ASSIGN_PROGRESS": "实施分配"},
+        {"REPORT_DATE": "2024-12-31", "PRETAX_BONUS_RMB": "276.73", "EX_DIVIDEND_DATE": "2025-06-26", "TOTAL_SHARES": "1256197800", "ASSIGN_PROGRESS": "实施分配"},
     ]
     monkeypatch.setattr(service.market_data, "fetch_dividend_records", lambda code: rows)
     prices = {2022: 1500.0, 2023: 1800.0, 2024: 1600.0}
@@ -81,6 +82,48 @@ def test_series_shape(client, company, annual_years, stub_fetches):
     # 2024 中期+年报 = 51.555 / 1600
     assert by_year[2024]["dividend"] == pytest.approx(51.555)
     assert by_year[2024]["yield_pct"] == pytest.approx(3.22)
+
+
+def test_total_amount_in_series(client, company, annual_years, stub_fetches):
+    """每张 series 项带 total_amount（亿元）；预披露记录被排除。"""
+    body = client.get(
+        "/api/dividend-yield-history", params={"code": "600519.SH"}
+    ).json()
+    by_year = {r["year"]: r for r in body["series"]}
+
+    # 2022 无分红 -> 总额 0
+    assert by_year[2022]["total_amount"] == 0
+    # 2023: 30.876 × 12.561978 亿股 ≈ 38.79 亿
+    assert by_year[2023]["total_amount"] == pytest.approx(
+        round(30.876 * 1256197800 / 1e8, 2)
+    )
+    # 2024: 51.555 × 12.561978 亿股 ≈ 64.76 亿
+    expected_2024 = round(51.555 * 1256197800 / 1e8, 2)
+    assert by_year[2024]["total_amount"] == pytest.approx(expected_2024)
+
+
+def test_pre_disclosure_excluded_from_total(client, company, annual_years, monkeypatch):
+    """总额只计「实施分配」，预披露预案不撑爆金额。"""
+    from app.services import dividend_history as service
+
+    rows = [
+        {"REPORT_DATE": "2024-12-31", "PRETAX_BONUS_RMB": "276.73",
+         "TOTAL_SHARES": "1256197800", "ASSIGN_PROGRESS": "实施分配"},
+        {"REPORT_DATE": "2024-06-30", "PRETAX_BONUS_RMB": "9999",
+         "TOTAL_SHARES": "1256197800", "ASSIGN_PROGRESS": "预披露"},
+    ]
+    monkeypatch.setattr(service.market_data, "fetch_dividend_records", lambda code: rows)
+    monkeypatch.setattr(
+        service.kline, "get_year_end_close", lambda secid, year, adjust="raw": (1600.0, "date")
+    )
+    body = client.get(
+        "/api/dividend-yield-history", params={"code": "600519.SH"}
+    ).json()
+    by_year = {r["year"]: r for r in body["series"]}
+    # 只有实施分配那笔，预案 9999 被排除
+    assert by_year[2024]["total_amount"] == pytest.approx(
+        round(27.673 * 1256197800 / 1e8, 2)
+    )
 
 
 def test_no_annual_data_returns_empty_series(client, company, stub_fetches):

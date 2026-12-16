@@ -1,10 +1,16 @@
-"""历年股息率用例编排。
+"""历年股息率 + 分红总额的用例编排。
 
-数据流：公司年度财务年份 → 抓历史分红 → 按报告年度聚合每股派息
-       → 抓各年年末收盘价 → 纯函数算股息率 → 按年份返回。
+数据流：公司年度财务年份 → 抓历史分红 → 一份原始记录派生两个口径：
+  - 股息率：按报告年度聚合每股派息 / 各年年末收盘价；
+  - 分红总额：每股派息 × 每条记录当年总股本（只计实施分配）。
 外部抓取集中在 infra，口径计算在 domain/dividend，这里只做编排。
 """
-from app.domain.dividend import aggregate_dividend_by_year, build_yield_series
+from app.domain.dividend import (
+    aggregate_amount_by_year,
+    aggregate_dividend_by_year,
+    attach_amount_to_series,
+    build_yield_series,
+)
 from app.domain.securities import to_secid
 from app.infra import kline, market_data
 from app.repositories.company import CompanyRepository
@@ -45,7 +51,10 @@ class DividendHistoryService:
             return result
 
         rows = market_data.fetch_dividend_records(code)
-        by_year = aggregate_dividend_by_year(rows)
+        # 同一份抓取派生两个口径：股息率用每股派息，总额用派息×当年股本。
+        dividend_by_year = aggregate_dividend_by_year(rows)
+        amount_by_year = aggregate_amount_by_year(rows)
         prices = {year: year_end_close(code, year) for year in years}
-        result["series"] = build_yield_series(years, by_year, prices)
+        series = build_yield_series(years, dividend_by_year, prices)
+        result["series"] = attach_amount_to_series(series, amount_by_year)
         return result

@@ -308,6 +308,8 @@ export interface DividendYearPoint {
   dividend: number
   year_end_close: number | null
   yield_pct: number | null
+  /** 当年分红总额，单位亿元（每股派息 × 当年总股本，只计实施分配）。 */
+  total_amount: number
 }
 
 export interface DividendYieldResponse {

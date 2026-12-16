@@ -6,6 +6,7 @@ import ValuationPanel from '@/components/ValuationPanel'
 import AnnualGrowthChart from '@/components/company/AnnualGrowthChart'
 import AnnualMarginChart from '@/components/company/AnnualMarginChart'
 import DividendYieldChart from '@/components/company/DividendYieldChart'
+import DividendAmountChart from '@/components/company/DividendAmountChart'
 import AnnualMetricsTable from '@/components/company/AnnualMetricsTable'
 import AnnualRevenueChart from '@/components/company/AnnualRevenueChart'
 import BusinessUpdatesSection from '@/components/company/BusinessUpdatesSection'
@@ -20,7 +21,11 @@ import QuarterlyMetricsTable from '@/components/company/QuarterlyMetricsTable'
 import QuarterlyRevenueChart from '@/components/company/QuarterlyRevenueChart'
 import SummaryCards from '@/components/company/SummaryCards'
 import { buildSummaryCards, hasAnyYoy } from '@/lib/company-view'
-import { isDividendSupported, prepareDividendChart } from '@/lib/dividend-view'
+import {
+  isDividendSupported,
+  prepareDividendAmountChart,
+  prepareDividendChart,
+} from '@/lib/dividend-view'
 import { formatCurrencyName } from '@/lib/format'
 import { useCompanyDetail } from '@/lib/hooks/useCompanyDetail'
 import { useDividendYield } from '@/lib/hooks/useDividendYield'
@@ -56,6 +61,7 @@ export default function CompanyDetail({
   const dividendEnabled = isDividendSupported(code)
   const { data: dividendData } = useDividendYield(code, dividendEnabled)
   const dividendChart = prepareDividendChart(dividendData)
+  const dividendAmountChart = prepareDividendAmountChart(dividendData)
 
   // 早退顺序有语义：加载中 > 自动拉取中 > 出错 > 公司不存在 > 无数据。
   // 调整顺序会改变用户看到的提示，不是纯样式问题。
@@ -129,6 +135,7 @@ export default function CompanyDetail({
 
         <AnnualRevenueChart metrics={metrics} currency={currency} />
         {dividendChart && <DividendYieldChart data={dividendChart} />}
+        {dividendAmountChart && <DividendAmountChart data={dividendAmountChart} />}
         <AnnualMarginChart metrics={metrics} />
         {hasAnyYoy(metrics) && <AnnualGrowthChart metrics={metrics} />}
         <AnnualMetricsTable metrics={metrics} currency={currency} />
