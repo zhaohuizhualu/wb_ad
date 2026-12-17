@@ -10,6 +10,7 @@
 上层只消费这个归一结构，不感知任何上游字段名。
 """
 import re
+import time
 
 import requests
 from loguru import logger
@@ -19,6 +20,13 @@ from app.infra.common import EASTMONEY_HEADERS, keep_latest_by_date, num
 DATACENTER_URL = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
 A_SHARE_MAIN_URL = "https://datacenter.eastmoney.com/securities/api/data/get"
 MIN_YEAR = 2015
+
+# 质量指标缓存：数据是「年报」口径，一年只更新一次，但每次公司详情页
+# 访问都实时抓三张报表（约 1.5s，其中还有 2 个 0.5s 礼貌间隔）。
+# 缓存 6 小时足够新鲜，页面二次访问起为 0ms。
+# 失败结果不缓存——空 dict 立即透传，下次访问重试（上游恢复自愈）。
+_quality_cache = {"data": {}, "ts": {}}
+QUALITY_CACHE_TTL = 6 * 3600
 
 
 def _request(report_name, stock_code, page_size=60, source=None) -> list:
@@ -234,10 +242,20 @@ def _fetch_us(code: str) -> dict:
 
 
 def fetch_quality_metrics(code: str) -> dict:
-    """按上市地选择口径，返回 {年份: 归一指标}。"""
+    """按上市地选择口径，返回 {年份: 归一指标}。结果缓存 QUALITY_CACHE_TTL。"""
     c = code.upper()
+    now = time.time()
+    ts = _quality_cache["ts"].get(c)
+    if ts is not None and now - ts < QUALITY_CACHE_TTL:
+        return _quality_cache["data"][c]
     if c.endswith((".SH", ".SZ", ".BJ")):
-        return _fetch_a_share(c)
-    if c.endswith(".HK"):
-        return _fetch_hk(c)
-    return _fetch_us(c)
+        quality = _fetch_a_share(c)
+    elif c.endswith(".HK"):
+        quality = _fetch_hk(c)
+    else:
+        quality = _fetch_us(c)
+    # 空结果（上游失败/无数据）不缓存，保留重试机会
+    if quality:
+        _quality_cache["data"][c] = quality
+        _quality_cache["ts"][c] = now
+    return quality

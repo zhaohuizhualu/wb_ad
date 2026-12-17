@@ -25,6 +25,13 @@ EASTMONEY_BONUS_URL = "https://datacenter.eastmoney.com/securities/api/data/v1/g
 _dividend_cache = {"data": {}, "timestamp": 0}
 DIVIDEND_CACHE_TTL = 86400
 
+# 东财 push2 熔断器（与 kline.py 同款模式）：云服务器上 push2 间歇性/持续性
+# 拒连，每次白等 4 次尝试（https/http × 2 + sleep）才落到腾讯兜底，单次估值
+# 请求被拖慢 2s+。连续失败 3 次后熔断 15 分钟，期间直接走腾讯。
+_push2_circuit = {"fail": 0, "open_until": 0}
+_PUSH2_FAIL_THRESHOLD = 3
+_PUSH2_COOLDOWN = 15 * 60
+
 _SUFFIX_BY_QUOTE_ID = (
     ("1.", ".SH"),
     ("0.", ".SZ"),
@@ -246,42 +253,58 @@ def fetch_realtime_valuation_tencent(code: str) -> dict:
 def fetch_realtime_valuation(code: str) -> dict:
     """实时估值：市值、PE(TTM)、PE(静)、PB。
 
-    主源：东财 qt/stock/get（字段全：PE静/PE动/PB）
+    主源：东财 qt/stock/get（字段全：PE静/PE动/PB），带熔断：
+    连续失败达到阈值后冷却期内跳过东财直接走腾讯（push2 拒连时
+    白等 4 次重试会把单次请求拖慢 2s+，见 _push2_circuit）。
     兜底：腾讯 qt.gtimg.cn（东财 push2 对云服务器间歇性拒连时的备用路径）
     字段映射（东财）：f43价/f116市值/f162 PE静/f163 PE(TTM)/f164 PE动/f167 PB
     """
-    params = {
-        "secid": to_secid(code),
-        "fields": "f43,f57,f58,f116,f162,f163,f164,f167",
-        "fltt": 2,
-    }
-    for scheme in ("https", "http"):
-        for attempt in range(2):
-            try:
-                resp = requests.get(
-                    EASTMONEY_STOCK_URL % scheme,
-                    params=params,
-                    headers=EASTMONEY_HEADERS,
-                    timeout=8,
-                )
-                data = resp.json().get("data")
-                if data and data.get("f43") is not None:
-                    return {
-                        "price": data.get("f43"),
-                        "name": data.get("f58"),
-                        "market_cap": data.get("f116"),
-                        "pe_ttm": data.get("f163") or None,
-                        "pe_static": data.get("f162") or None,   # 美股此字段常为 0，归一为 None
-                        "pe_dynamic": data.get("f164") or None,
-                        "pb": data.get("f167") or None,
-                    }
-            except Exception as e:
-                logger.warning("获取 {} 实时估值 {} 第{}次: {}", code, scheme, attempt + 1, e)
-            time.sleep(0.5)
+    if time.time() >= _push2_circuit["open_until"]:
+        params = {
+            "secid": to_secid(code),
+            "fields": "f43,f57,f58,f116,f162,f163,f164,f167",
+            "fltt": 2,
+        }
+        network_failed = False
+        for scheme in ("https", "http"):
+            for attempt in range(2):
+                try:
+                    resp = requests.get(
+                        EASTMONEY_STOCK_URL % scheme,
+                        params=params,
+                        headers=EASTMONEY_HEADERS,
+                        timeout=8,
+                    )
+                    data = resp.json().get("data")
+                    if data and data.get("f43") is not None:
+                        _push2_circuit["fail"] = 0
+                        return {
+                            "price": data.get("f43"),
+                            "name": data.get("f58"),
+                            "market_cap": data.get("f116"),
+                            "pe_ttm": data.get("f163") or None,
+                            "pe_static": data.get("f162") or None,   # 美股此字段常为 0，归一为 None
+                            "pe_dynamic": data.get("f164") or None,
+                            "pb": data.get("f167") or None,
+                        }
+                except Exception as e:
+                    # 只有网络异常（拒连/超时）才计入熔断；正常响应但字段
+                    # 缺失是数据问题，不该让 push2 被熔断。
+                    network_failed = True
+                    logger.warning("获取 {} 实时估值 {} 第{}次: {}", code, scheme, attempt + 1, e)
+                time.sleep(0.5)
+
+        if network_failed:
+            _push2_circuit["fail"] += 1
+            if _push2_circuit["fail"] >= _PUSH2_FAIL_THRESHOLD:
+                _push2_circuit["open_until"] = time.time() + _PUSH2_COOLDOWN
+                logger.warning("东财 push2 连续失败 {} 次，熔断 {} 分钟，估值走腾讯",
+                               _push2_circuit["fail"], _PUSH2_COOLDOWN // 60)
+    else:
+        logger.info("东财 push2 熔断中，{} 直接走腾讯", code)
 
     result = fetch_realtime_valuation_tencent(code)
     if result:
-        logger.info("{} 使用腾讯兜底源", code)
         return result
     return {}
 
