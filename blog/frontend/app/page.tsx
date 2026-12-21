@@ -25,6 +25,12 @@ export default function BlogHome() {
                 🏠 返回首页
               </a>
               <Link
+                href="/ai-news"
+                className="rounded border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+              >
+                🤖 AI 每日资讯
+              </Link>
+              <Link
                 href="/edit"
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-blue-700"
               >
