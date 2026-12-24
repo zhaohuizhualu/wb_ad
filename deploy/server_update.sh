@@ -95,6 +95,12 @@ fi
 
 if [ "$CHANGED_BLOG" -gt 0 ]; then
   echo "      重建博客前端（$CHANGED_BLOG 个文件）..."
+  # 同步 content/videos 到 frontend/public/videos，确保 Next.js 能服务 AI 资讯视频
+  if [ -d "$APP_DIR/blog/content/videos" ]; then
+    mkdir -p "$APP_DIR/blog/frontend/public/videos"
+    rsync -a --delete "$APP_DIR/blog/content/videos/" "$APP_DIR/blog/frontend/public/videos/"
+    echo "        已同步 content/videos -> frontend/public/videos"
+  fi
   cd "$APP_DIR/blog/frontend"
   npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund
   npm run build
