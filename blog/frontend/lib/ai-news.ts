@@ -18,6 +18,8 @@ export interface AiNewsMeta {
   date: string
   excerpt?: string
   tags?: string[]
+  video?: string
+  video_duration?: number
 }
 
 export interface AiNews extends AiNewsMeta {
@@ -39,6 +41,8 @@ export function getAllAiNews(): AiNewsMeta[] {
         date: stringifyDate(data.date),
         excerpt: String(data.excerpt || ''),
         tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+      video: data.video ? String(data.video) : undefined,
+      video_duration: typeof data.video_duration === 'number' ? data.video_duration : undefined,
       }
     })
     return items.sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -67,6 +71,8 @@ export function getAiNews(slug: string): AiNews | null {
       date: stringifyDate(data.date),
       excerpt: String(data.excerpt || ''),
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+      video: data.video ? String(data.video) : undefined,
+      video_duration: typeof data.video_duration === 'number' ? data.video_duration : undefined,
       content,
     }
   } catch {
