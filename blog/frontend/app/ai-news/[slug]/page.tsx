@@ -30,6 +30,23 @@ export default function AiNewsPage({ params }: { params: { slug: string } }) {
           </div>
           <h1 className="mt-3 text-2xl font-bold">{item.title}</h1>
           {item.date && <time className="mt-1 block text-sm text-gray-500">{item.date}</time>}
+          {item.video && (
+            <div className="mt-4 rounded-lg border border-gray-200 bg-black p-2">
+              <video
+                controls
+                preload="metadata"
+                className="w-full rounded"
+                poster={`/blog/images/ai-news-poster.jpg`}
+                style={{ aspectRatio: '9 / 16', maxHeight: 720 }}
+              >
+                <source src={item.video} type="video/mp4" />
+                您的浏览器不支持视频播放。
+              </video>
+              <p className="mt-1 text-center text-xs text-gray-400">
+                视频版 · {Math.round(item.video_duration || 0)} 秒 · 素材剪辑自公开源视频
+              </p>
+            </div>
+          )}
           {item.tags && item.tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-2">
               {item.tags.map((tag) => (

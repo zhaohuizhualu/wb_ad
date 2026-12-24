@@ -53,6 +53,9 @@ export default function AiNewsHome() {
                 {item.excerpt && (
                   <p className="mt-2 text-gray-600 line-clamp-3">{item.excerpt}</p>
                 )}
+                {item.video && item.video_duration ? (
+                  <p className="mt-1 text-xs text-gray-400">视频版 · {Math.round(item.video_duration)}s</p>
+                ) : null}
                 {item.tags && item.tags.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {item.tags.map((tag) => (
