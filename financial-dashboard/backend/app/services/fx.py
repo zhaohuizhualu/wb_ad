@@ -15,35 +15,46 @@ from typing import Optional
 import requests
 from loguru import logger
 
-_CACHE_TTL = 3600  # 1 小时
-_cache: dict = {"rates": {}, "timestamp": 0.0}
+_CACHE_TTL = 3600  # 成功缓存 1 小时
+_FAIL_TTL = 300     # 失败/部分失败 5 分钟后重试
+_cache: dict = {"rates": {}, "timestamp": 0.0, "ok": False}
 
 _DEFAULT_RATES = {"USD": 7.2, "HKD": 0.92, "CNY": 1.0}
 
 
+def _fetch_cny_rate(ccy: str) -> Optional[float]:
+    """抓取单币种兑 CNY 汇率；HTTP/JSON 非 success 时返回 None。"""
+    try:
+        data = requests.get(f"https://open.er-api.com/v6/latest/{ccy}", timeout=10).json()
+        if data.get("result") != "success":
+            return None
+        value = (data.get("rates") or {}).get("CNY")
+        return float(value) if value and float(value) > 0 else None
+    except Exception as e:
+        logger.warning("获取 {} 汇率失败: {}", ccy, e)
+        return None
+
+
 def get_exchange_rates(force: bool = False) -> dict:
-    """获取实时汇率（USD/HKD -> CNY），带缓存。网络失败时回退默认值。"""
+    """获取实时汇率（USD/HKD -> CNY），带缓存。失败时保留旧值或回退默认。"""
     now = time.time()
-    if not force and now - _cache["timestamp"] < _CACHE_TTL and _cache["rates"]:
+    ttl = _CACHE_TTL if _cache["ok"] else _FAIL_TTL
+    if not force and now - _cache["timestamp"] < ttl and _cache["rates"]:
         return _cache["rates"]
 
-    rates = {"USD": 1.0, "HKD": 1.0, "CNY": 1.0}
-    try:
-        resp = requests.get("https://open.er-api.com/v6/latest/USD", timeout=10)
-        data = resp.json()
-        if data.get("result") == "success":
-            rates["USD"] = data.get("rates", {}).get("CNY", 7.2)
-            resp2 = requests.get("https://open.er-api.com/v6/latest/HKD", timeout=10)
-            data2 = resp2.json()
-            if data2.get("result") == "success":
-                rates["HKD"] = data2.get("rates", {}).get("CNY", 0.92)
-    except Exception as e:
-        logger.warning("获取汇率失败: {}，使用默认值", e)
-        rates = dict(_DEFAULT_RATES)
+    prev = _cache["rates"] or _DEFAULT_RATES
+    rates = {"CNY": 1.0}
+    ok = True
+    for ccy in ("USD", "HKD"):
+        fetched = _fetch_cny_rate(ccy)
+        if fetched is None:
+            ok = False
+            rates[ccy] = prev.get(ccy, _DEFAULT_RATES[ccy])
+        else:
+            rates[ccy] = fetched
 
-    _cache["rates"] = rates
-    _cache["timestamp"] = now
-    logger.info("汇率更新: USD={:.4f}, HKD={:.4f}", rates["USD"], rates["HKD"])
+    _cache.update({"rates": rates, "timestamp": now, "ok": ok})
+    logger.info("汇率更新({}): USD={:.4f}, HKD={:.4f}", "ok" if ok else "degraded", rates["USD"], rates["HKD"])
     return rates
 
 

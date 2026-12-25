@@ -9,6 +9,7 @@
 
 上层只消费这个归一结构，不感知任何上游字段名。
 """
+from concurrent.futures import ThreadPoolExecutor
 import re
 import time
 
@@ -69,24 +70,29 @@ def _annual_rows(rows, report_type_key="REPORT_TYPE_CODE"):
 
 
 def _fetch_a_share(code: str) -> dict:
-    """A 股：主要指标 + 资产负债表 + 现金流量表。"""
-    import time
+    """A 股：并发拉取主要指标 + 资产负债表 + 现金流量表。"""
+    def _fetch_main():
+        params = {
+            "type": "RPT_F10_FINANCE_MAINFINADATA",
+            "sty": "ALL",
+            "filter": '(SECUCODE="%s")' % code,
+            "p": 1, "ps": 60, "sr": -1, "st": "REPORT_DATE",
+            "source": "HSF10", "client": "PC",
+        }
+        try:
+            resp = requests.get(A_SHARE_MAIN_URL, params=params, headers=EASTMONEY_HEADERS, timeout=30)
+            return (resp.json().get("result") or {}).get("data") or []
+        except Exception as e:
+            logger.warning("获取 {} 主要指标失败: {}", code, e)
+            return []
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        f_main = pool.submit(_fetch_main)
+        f_bal = pool.submit(_request, "RPT_DMSK_FN_BALANCE", code)
+        f_cf = pool.submit(_request, "RPT_DMSK_FN_CASHFLOW", code)
+        rows, bal_rows, cf_rows = f_main.result(), f_bal.result(), f_cf.result()
 
     quality = {}
-    params = {
-        "type": "RPT_F10_FINANCE_MAINFINADATA",
-        "sty": "ALL",
-        "filter": '(SECUCODE="%s")' % code,
-        "p": 1, "ps": 60, "sr": -1, "st": "REPORT_DATE",
-        "source": "HSF10", "client": "PC",
-    }
-    try:
-        resp = requests.get(A_SHARE_MAIN_URL, params=params, headers=EASTMONEY_HEADERS, timeout=30)
-        rows = (resp.json().get("result") or {}).get("data") or []
-    except Exception as e:
-        logger.warning("获取 {} 主要指标失败: {}", code, e)
-        rows = []
-
     for row in rows:
         if row.get("REPORT_TYPE") != "年报":
             continue
@@ -106,10 +112,9 @@ def _fetch_a_share(code: str) -> dict:
             "eps": num(row.get("EPSJB")),
             "bps": num(row.get("BPS")),
         }
-    time.sleep(0.5)
 
     # 资产负债表：货币资金与有息负债（短借+长借+应付债券+一年内到期）
-    for year, entry in _annual_rows(_request("RPT_DMSK_FN_BALANCE", code)).items():
+    for year, entry in _annual_rows(bal_rows).items():
         row = entry["row"]
         interest_debt = 0.0
         for key in ("SHORT_LOAN", "LONG_LOAN", "BOND_PAYABLE", "NONCURRENT_LIAB_1YEAR"):
@@ -119,10 +124,9 @@ def _fetch_a_share(code: str) -> dict:
         if year in quality:
             quality[year]["cash"] = num(row.get("MONETARYFUNDS")) or 0.0
             quality[year]["interest_debt"] = interest_debt
-    time.sleep(0.5)
 
     # 现金流量表：经营现金流净额
-    for year, entry in _annual_rows(_request("RPT_DMSK_FN_CASHFLOW", code)).items():
+    for year, entry in _annual_rows(cf_rows).items():
         if year in quality:
             quality[year]["operating_cash"] = num(entry["row"].get("NETCASH_OPERATE"))
     return quality

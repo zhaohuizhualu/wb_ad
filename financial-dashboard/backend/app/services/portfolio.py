@@ -3,6 +3,7 @@
 职责：校验输入 → 调行情适配层取价 → 通过 repository 落库 → 组装响应。
 不直接写 SQL，也不直接返回 Response。
 """
+from concurrent.futures import ThreadPoolExecutor
 import time
 
 from app.domain.errors import InvalidRequestError, NotFoundError
@@ -67,9 +68,13 @@ class PortfolioService:
         return {"success": True, "id": item_id}
 
     def refresh_prices(self) -> dict:
+        positions = self.repo.list_all()
+        if not positions:
+            return {"success": True, "updated_count": 0}
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            quotes = list(pool.map(lambda p: market_data.fetch_last_close_price(p.code), positions))
         updated = 0
-        for position in self.repo.list_all():
-            last_price, last_price_date = market_data.fetch_last_close_price(position.code)
+        for position, (last_price, last_price_date) in zip(positions, quotes):
             if last_price is not None:
                 self.repo.set_last_price(position, last_price, last_price_date)
                 updated += 1

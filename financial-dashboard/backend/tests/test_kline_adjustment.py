@@ -85,7 +85,15 @@ class TestTencentFallbackAdjust:
         assert rows[-1]["close"] == 1524.0
         url, params = calls[0]
         assert "fqkline" in url
-        assert params["param"].endswith(",raw")
+        assert params["param"].endswith(",")
+
+    def test_raw_does_not_fallback_to_qfqday(self, monkeypatch):
+        """不复权模式下腾讯若只返回 qfqday，不得静默当不复权价使用。"""
+        _capture(
+            monkeypatch,
+            {"data": {"sh600519": {"qfqday": [["2024-12-31", "1445.0", "1444.4"]]}}},
+        )
+        assert kline._tencent_kline("1.600519", "20241201", "20241231", adjust="raw") == []
 
     def test_default_qfq_kept(self, monkeypatch):
         calls = _capture(

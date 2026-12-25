@@ -13,7 +13,7 @@ import time
 import requests
 from loguru import logger
 
-from app.domain.securities import to_secid
+from app.domain.securities import normalize_code, to_secid, to_tencent_symbol
 from app.infra.common import EASTMONEY_HEADERS, TENCENT_HEADERS, num
 
 TENCENT_QUOTE_URL = "https://qt.gtimg.cn/q=%s"
@@ -21,8 +21,9 @@ EASTMONEY_STOCK_URL = "%s://push2.eastmoney.com/api/qt/stock/get"
 EASTMONEY_SUGGEST_URL = "https://searchapi.eastmoney.com/api/suggest/get"
 EASTMONEY_BONUS_URL = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
 
-# 股息率缓存：按日更新即可
+# 股息率与历史分红缓存：按日更新即可
 _dividend_cache = {"data": {}, "timestamp": 0}
+_dividend_records_cache = {"data": {}, "ts": {}}
 DIVIDEND_CACHE_TTL = 86400
 
 # 东财 push2 熔断器（与 kline.py 同款模式）：云服务器上 push2 间歇性/持续性
@@ -51,17 +52,7 @@ A_SHARE_SUFFIXES = (".SH", ".SZ", ".BJ")
 # ======================================================================
 
 def _tencent_symbol(code: str) -> str:
-    c = code.upper()
-    if c.endswith(".SH"):
-        return "sh" + c.replace(".SH", "")
-    if c.endswith((".SZ", ".BJ")):
-        return "sz" + c.replace(".SZ", "").replace(".BJ", "")
-    if c.endswith(".HK"):
-        return "hk" + c.replace(".HK", "")
-    for suffix in (".O", ".N", ".A"):
-        if c.endswith(suffix):
-            return "us" + c.replace(suffix, "")
-    return "us" + c
+    return to_tencent_symbol(normalize_code(code))
 
 
 def _parse_quote_date(raw: str) -> str:
@@ -106,24 +97,38 @@ def tencent_quote(code: str):
     return price, _parse_quote_date(fields[30] if len(fields) > 30 else "")
 
 
+def _record_push2_failure() -> None:
+    _push2_circuit["fail"] += 1
+    if _push2_circuit["fail"] >= _PUSH2_FAIL_THRESHOLD:
+        _push2_circuit["open_until"] = time.time() + _PUSH2_COOLDOWN
+        logger.warning("东财 push2 连续失败 {} 次，熔断 {} 分钟，走腾讯兜底",
+                       _push2_circuit["fail"], _PUSH2_COOLDOWN // 60)
+
+
 def fetch_last_close_price(code: str) -> tuple:
-    """最新实时价格：东财 push2 主源 -> 腾讯行情兜底。"""
-    for scheme in ("https", "http"):
-        try:
-            resp = requests.get(
-                EASTMONEY_STOCK_URL % scheme,
-                params={"secid": to_secid(code), "fields": "f43,f60", "fltt": 2},
-                timeout=8,
-                headers=EASTMONEY_HEADERS,
-            )
-            info = resp.json().get("data")
-            if info:
-                # f43 = 最新实时价（盘中/盘前/盘后），f60 = 昨收
-                price = info.get("f43") if info.get("f43") is not None else info.get("f60")
-                if price is not None:
-                    return price, datetime.now().strftime("%Y-%m-%d")
-        except Exception as e:
-            logger.warning("东财 {} {} 获取失败: {}", code, scheme, e)
+    """最新实时价格：东财 push2 主源（共享熔断） -> 腾讯行情兜底。"""
+    if time.time() >= _push2_circuit["open_until"]:
+        network_failed = False
+        for scheme in ("https", "http"):
+            try:
+                resp = requests.get(
+                    EASTMONEY_STOCK_URL % scheme,
+                    params={"secid": to_secid(code), "fields": "f43,f60", "fltt": 2},
+                    timeout=8,
+                    headers=EASTMONEY_HEADERS,
+                )
+                info = resp.json().get("data")
+                if info:
+                    # f43 = 最新实时价（盘中/盘前/盘后），f60 = 昨收
+                    price = info.get("f43") if info.get("f43") is not None else info.get("f60")
+                    if price is not None:
+                        _push2_circuit["fail"] = 0
+                        return price, datetime.now().strftime("%Y-%m-%d")
+            except Exception as e:
+                network_failed = True
+                logger.warning("东财 {} {} 获取失败: {}", code, scheme, e)
+        if network_failed:
+            _record_push2_failure()
 
     price, date_str = tencent_quote(code)
     if price is not None:
@@ -295,11 +300,7 @@ def fetch_realtime_valuation(code: str) -> dict:
                 time.sleep(0.5)
 
         if network_failed:
-            _push2_circuit["fail"] += 1
-            if _push2_circuit["fail"] >= _PUSH2_FAIL_THRESHOLD:
-                _push2_circuit["open_until"] = time.time() + _PUSH2_COOLDOWN
-                logger.warning("东财 push2 连续失败 {} 次，熔断 {} 分钟，估值走腾讯",
-                               _push2_circuit["fail"], _PUSH2_COOLDOWN // 60)
+            _record_push2_failure()
     else:
         logger.info("东财 push2 熔断中，{} 直接走腾讯", code)
 
@@ -314,7 +315,7 @@ def fetch_realtime_valuation(code: str) -> dict:
 # ======================================================================
 
 def fetch_dividend_records(code: str) -> list:
-    """A 股历史分红原始记录（除息日倒序），港美股返回空列表。
+    """A 股历史分红原始记录（除息日倒序），带 24h 缓存，港美股返回空列表。
 
     供历年股息率与近 12 个月股息率共用同一份抓取，避免两处请求口径漂移。
     字段口径：REPORT_DATE=报告年度，PRETAX_BONUS_RMB=每 10 股税前派息。
@@ -322,44 +323,10 @@ def fetch_dividend_records(code: str) -> list:
     c = code.upper()
     if not c.endswith(A_SHARE_SUFFIXES):
         return []
-    try:
-        resp = requests.get(
-            EASTMONEY_BONUS_URL,
-            params={
-                "reportName": "RPT_SHAREBONUS_DET",
-                "columns": "ALL",
-                "filter": '(SECURITY_CODE="%s")' % c.split(".")[0],
-                "pageNumber": 1,
-                "pageSize": 50,
-                "sortColumns": "EX_DIVIDEND_DATE",
-                "sortTypes": "-1",
-            },
-            headers=EASTMONEY_HEADERS,
-            timeout=10,
-        )
-        return (resp.json().get("result") or {}).get("data") or []
-    except Exception as e:
-        logger.warning("获取 {} 历史分红记录失败: {}", code, e)
-        return []
-
-
-def fetch_dividend_yield(code: str):
-    """近 12 个月每股分红合计 → 股息率(%)。
-
-    A 股用 RPT_SHAREBONUS_DET（PRETAX_BONUS_RMB 是每 10 股税前派息，需 /10）。
-    港美股接口口径不同，暂不支持，返回 None。
-    """
-    c = code.upper()
-    if not c.endswith(A_SHARE_SUFFIXES):
-        return None
-
     now = time.time()
-    if now - _dividend_cache["timestamp"] > DIVIDEND_CACHE_TTL:
-        _dividend_cache["data"] = {}
-        _dividend_cache["timestamp"] = now
-    if c in _dividend_cache["data"]:
-        return _dividend_cache["data"][c]
-
+    ts = _dividend_records_cache["ts"].get(c)
+    if ts is not None and now - ts < DIVIDEND_CACHE_TTL:
+        return _dividend_records_cache["data"][c]
     try:
         resp = requests.get(
             EASTMONEY_BONUS_URL,
@@ -376,13 +343,43 @@ def fetch_dividend_yield(code: str):
             timeout=10,
         )
         rows = (resp.json().get("result") or {}).get("data") or []
+        if rows:
+            _dividend_records_cache["data"][c] = rows
+            _dividend_records_cache["ts"][c] = now
+        return rows
     except Exception as e:
-        logger.warning("获取 {} 股息率失败: {}", code, e)
+        logger.warning("获取 {} 历史分红记录失败: {}", code, e)
+        return []
+
+
+def fetch_dividend_yield(code: str):
+    """近 12 个月每股分红合计 → 股息率(%)。
+
+    A 股用 RPT_SHAREBONUS_DET（PRETAX_BONUS_RMB 是每 10 股税前派息，需 /10）。
+    复用 fetch_dividend_records() 缓存，并排除未落地的预案/预披露。
+    港美股接口口径不同，暂不支持，返回 None。
+    """
+    c = code.upper()
+    if not c.endswith(A_SHARE_SUFFIXES):
+        return None
+
+    now = time.time()
+    if now - _dividend_cache["timestamp"] > DIVIDEND_CACHE_TTL:
+        _dividend_cache["data"] = {}
+        _dividend_cache["timestamp"] = now
+    if c in _dividend_cache["data"]:
+        return _dividend_cache["data"][c]
+
+    rows = fetch_dividend_records(c)
+    if not rows:
         return None
 
     cutoff = time.time() - 365 * 86400
     total = 0.0
     for row in rows:
+        progress = str(row.get("ASSIGN_PROGRESS") or "")
+        if progress and progress != "实施分配":
+            continue
         ex_date = row.get("EX_DIVIDEND_DATE") or ""
         if not ex_date:
             continue

@@ -30,12 +30,14 @@ export function formatShares(value: number | null): string {
   }).format(value)
 }
 
-/** 金额格式化（带千位分隔的亿/万/元） */
+/** 金额格式化（带千位分隔的亿/万/元，负数保留前置负号并缩写） */
 export function formatCurrency(value: number | null, prefix = '¥'): string {
   if (value === null || value === undefined) return '-'
-  if (value >= 100000000) return prefix + formatNumber(value / 100000000, 2) + '亿'
-  if (value >= 10000) return prefix + formatNumber(value / 10000, 2) + '万'
-  return prefix + formatNumber(value, 2)
+  const abs = Math.abs(value)
+  const sign = value < 0 ? '-' : ''
+  if (abs >= 100000000) return sign + prefix + formatNumber(abs / 100000000, 2) + '亿'
+  if (abs >= 10000) return sign + prefix + formatNumber(abs / 10000, 2) + '万'
+  return sign + prefix + formatNumber(abs, 2)
 }
 
 export function profitColor(rate: number | null): string {
@@ -67,9 +69,8 @@ export function getMarketCurrency(market: string): string {
 }
 
 /** 根据市场格式化原始货币金额（不换算人民币） */
-export function formatNativeCurrency(value: number | null, market: string): string {
+export function formatNativeCurrency(value: number | null, _market: string): string {
   if (value === null || value === undefined) return '-'
-  const prefix = getMarketCurrency(market)
   return formatNumber(value, 2)
 }
 
