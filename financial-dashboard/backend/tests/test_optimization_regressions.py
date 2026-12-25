@@ -156,6 +156,37 @@ def test_get_year_end_closes_batches_single_request_and_caches(monkeypatch):
     assert calls == [("1.600519", "20220101", "20241231", "raw")]
 
 
+def test_get_year_end_closes_backfills_truncated_years(monkeypatch):
+    """模拟腾讯兜底只返回近 320 条日 K：截断的早年必须逐年补抓并缓存。"""
+    kline._YEAR_END_CACHE.clear()
+    orig_circuit = dict(kline._em_circuit)
+    kline._em_circuit.update({"fail": 0, "open_until": 0})
+    calls = []
+    year_prices = {2022: 1727.0, 2023: 1726.0, 2024: 1524.0, 2025: 1349.16}
+    try:
+        def fake_fetch(secid, beg, end, adjust="qfq"):
+            calls.append((beg, end))
+            # 长区间模拟腾讯 320 条截断：只返回 2024 和 2025
+            if beg[:4] != end[:4]:
+                return [
+                    {"date": "2024-12-31", "close": year_prices[2024]},
+                    {"date": "2025-12-31", "close": year_prices[2025]},
+                ]
+            y = int(beg[:4])
+            return [{"date": f"{y}-12-29", "close": year_prices[y]}]
+
+        monkeypatch.setattr(kline, "fetch_index_kline", fake_fetch)
+        got = kline.get_year_end_closes("1.600519", [2022, 2023, 2024, 2025], adjust="raw")
+        assert got == year_prices
+        assert ("20220101", "20221231") in calls
+        assert ("20230101", "20231231") in calls
+        calls.clear()
+        assert kline.get_year_end_closes("1.600519", [2022, 2023, 2024, 2025], adjust="raw") == year_prices
+        assert calls == []
+    finally:
+        kline._em_circuit.update(orig_circuit)
+
+
 def test_hk_h1_qoq_uses_previous_year_h2():
     index = {
         (2024, "h2"): {"revenue": 200.0, "gross_profit": 100.0, "net_profit": 50.0},
