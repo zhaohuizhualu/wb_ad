@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  MARKET_FILTER_ALL,
   calcClosedTotals,
   calcDividendTotals,
+  calcHoldingsTotals,
   calcOptionSummary,
   calcStockSummary,
+  filterHoldingsByMarket,
   groupAndSortByMarketValue,
   groupByMarket,
+  sortHoldingsByCnyMarketValue,
 } from '../lib/portfolio-calc'
 import type {
   ClosedOption,
@@ -26,6 +30,8 @@ const option = (over: Partial<ClosedOption> = {}) =>
   ({ market: '美股', margin: 0, net_premium: 0, ...over } as ClosedOption)
 const dividend = (over: Partial<Dividend> = {}) =>
   ({ market: 'A股', total: 0, pay_date: null, ...over } as Dividend)
+const holding = (over: Partial<PortfolioItem> = {}) =>
+  ({ last_price: null, shares: null, avg_cost: null, ...over } as PortfolioItem)
 
 describe('groupByMarket', () => {
   it('按市场分组并保留预置的空组', () => {
@@ -201,5 +207,83 @@ describe('calcDividendTotals', () => {
     const result = calcDividendTotals([dividend({ market: 'A股', total: 100 })], summary, 2026)
     expect(result.totalCny).toBe(100)
     expect(result.yearCny).toBe(0)
+  })
+})
+
+describe('持仓合并板块：筛选 / 排序 / 汇总', () => {
+  const holdings = [
+    holding({ id: 1, market: 'A股', last_price: 10, shares: 100, avg_cost: 8 }), // 市值 1000 CNY，成本 800
+    holding({ id: 2, market: '港股', last_price: 10, shares: 100, avg_cost: 8 }), // 市值 1000 HKD，成本 800 HKD
+    holding({ id: 3, market: '美股', last_price: 10, shares: 10, avg_cost: 8 }), // 市值 100 USD，成本 80 USD
+  ]
+
+  it('默认筛选返回全部持仓，指定市场只返回该市场', () => {
+    expect(MARKET_FILTER_ALL).toBe('全部')
+    expect(filterHoldingsByMarket(holdings, MARKET_FILTER_ALL)).toHaveLength(3)
+    expect(filterHoldingsByMarket(holdings, '港股').map((i) => i.id)).toEqual([2])
+    expect(filterHoldingsByMarket(holdings, '未知市场')).toEqual([])
+    // 不修改原数组
+    expect(holdings.map((i) => i.id)).toEqual([1, 2, 3])
+  })
+
+  it('跨市场按人民币市值降序，汇率参与排序，缺失市值排最后', () => {
+    const mixed = [
+      holding({ id: 1, market: 'A股', last_price: 500, shares: 1 }), // 500 CNY
+      holding({ id: 2, market: '美股', last_price: 100, shares: 1 }), // 100 USD = 720 CNY
+      holding({ id: 3, market: '港股', last_price: 1000, shares: 1 }), // 1000 HKD = 900 CNY
+      holding({ id: 4, market: 'A股', last_price: null, shares: 1 }), // 缺失
+    ]
+    expect(sortHoldingsByCnyMarketValue(mixed, summary).map((i) => i.id)).toEqual([3, 2, 1, 4])
+    // 不修改原数组
+    expect(mixed[0].id).toBe(1)
+  })
+
+  it('筛选特定市场时只汇总该市场且保持原币，不折算', () => {
+    const result = calcHoldingsTotals(holdings, summary, '港股')
+    expect(result.marketValue).toBe(1000) // 1000 HKD，不是 900 CNY
+    expect(result.cost).toBe(800)
+    expect(result.profit).toBe(200)
+    expect(result.profitRate).toBe(25)
+    expect(result.currency).toBe('HK$')
+    expect(result.convertedToCny).toBe(false)
+  })
+
+  it('默认汇总全部市场并按当日汇率折算人民币', () => {
+    const result = calcHoldingsTotals(holdings, summary, MARKET_FILTER_ALL)
+    // 1000 CNY + 1000 HKD*0.9 + 100 USD*7.2 = 1000 + 900 + 720 = 2620
+    expect(result.marketValue).toBe(2620)
+    // 800 + 720 + 576 = 2096
+    expect(result.cost).toBe(2096)
+    expect(result.profit).toBe(524)
+    expect(result.profitRate).toBeCloseTo(524 / 2096 * 100, 2)
+    expect(result.currency).toBe('¥')
+    expect(result.convertedToCny).toBe(true)
+  })
+
+  it('缺失市值按 0 计入；无成本时收益率为 null', () => {
+    const result = calcHoldingsTotals(
+      [holding({ market: 'A股', last_price: null, shares: 10, avg_cost: null })],
+      summary,
+      MARKET_FILTER_ALL
+    )
+    expect(result.marketValue).toBe(0)
+    expect(result.cost).toBe(0)
+    expect(result.profit).toBe(0)
+    expect(result.profitRate).toBeNull()
+  })
+
+  it('与后端 pnl.py 一致：盈亏只计现价与成本齐全的标的并扣手续费，缺价不产生假亏损', () => {
+    const result = calcHoldingsTotals(
+      [
+        holding({ market: 'A股', last_price: 10, shares: 100, avg_cost: 8, fee: 50 }), // 盈亏 1000-800-50=150
+        holding({ market: 'A股', last_price: null, shares: 100, avg_cost: 8 }), // 缺价，成本 800 计入总成本但不计盈亏
+      ],
+      summary,
+      MARKET_FILTER_ALL
+    )
+    expect(result.marketValue).toBe(1000)
+    expect(result.cost).toBe(1600)
+    expect(result.profit).toBe(150)
+    expect(result.profitRate).toBeCloseTo(150 / 800 * 100, 2)
   })
 })

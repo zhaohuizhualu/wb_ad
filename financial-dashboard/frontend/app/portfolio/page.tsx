@@ -5,8 +5,6 @@ import Link from 'next/link'
 import {
   getPortfolio,
   addPortfolioItem,
-  updatePortfolioItem,
-  deletePortfolioItem,
   refreshPortfolioPrices,
   getPortfolioSummary,
   stockSearch,
@@ -28,9 +26,7 @@ import DividendPanel from '@/components/DividendPanel'
 import { getDividends, Dividend } from '@/lib/api'
 import {
   MARKET_OPTIONS,
-  calcMarketValue,
   formatNumber,
-  formatShares,
   getMarketCurrency,
   profitColor,
 } from '@/lib/portfolio-format'
@@ -39,13 +35,12 @@ import {
   calcDividendTotals,
   calcOptionSummary,
   calcStockSummary,
-  groupAndSortByMarketValue,
   groupByMarket,
 } from '@/lib/portfolio-calc'
 import ClosedSummary from '@/components/portfolio/ClosedSummary'
 import DividendSummary from '@/components/portfolio/DividendSummary'
 import HoldingsSummary from '@/components/portfolio/HoldingsSummary'
-import NotesCell from '@/components/portfolio/NotesCell'
+import HoldingsTable from '@/components/portfolio/HoldingsTable'
 import ClosedStockForm from '@/components/portfolio/ClosedStockForm'
 import ClosedOptionForm from '@/components/portfolio/ClosedOptionForm'
 import ClosedStockTable from '@/components/portfolio/ClosedStockTable'
@@ -82,14 +77,6 @@ export default function PortfolioPage() {
   const [searchLoading, setSearchLoading] = useState(false)
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
-
-  // 行内编辑状态（持仓）
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [editShares, setEditShares] = useState('')
-  const [editCost, setEditCost] = useState('')
-  const [editFee, setEditFee] = useState('')
-  const [editNotes, setEditNotes] = useState('')
-  const [savingEdit, setSavingEdit] = useState(false)
 
   const loadData = async () => {
     setLoading(true)
@@ -218,47 +205,6 @@ export default function PortfolioPage() {
     }
   }
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('确定删除这条持仓记录？')) return
-    try { await deletePortfolioItem(id); await loadData() } catch { setError('删除失败') }
-  }
-
-  const handleEditStart = (item: PortfolioItem) => {
-    setEditingId(item.id)
-    setEditShares(item.shares !== null ? String(item.shares) : '')
-    setEditCost(item.avg_cost !== null ? String(item.avg_cost) : '')
-    setEditFee(item.fee !== null ? String(item.fee) : '')
-    setEditNotes(item.notes || '')
-  }
-
-  const handleEditCancel = () => {
-    setEditingId(null); setEditShares(''); setEditCost(''); setEditFee(''); setEditNotes('')
-  }
-
-  const handleEditSave = async (id: number) => {
-    const sharesNum = parseFloat(editShares)
-    const costNum = editCost ? parseFloat(editCost) : undefined
-    const feeNum = editFee ? parseFloat(editFee) : undefined
-    if (isNaN(sharesNum) || sharesNum < 0) { setError('持仓数量必须为非负数'); return }
-    if (editCost && (isNaN(costNum!) || costNum! < 0)) { setError('平均成本必须为非负数'); return }
-    setSavingEdit(true)
-    try {
-      const payload: { shares?: number; avg_cost?: number; fee?: number; notes?: string } = { shares: sharesNum }
-      if (editCost) payload.avg_cost = costNum
-      if (editFee) payload.fee = feeNum
-      if (editNotes !== undefined) payload.notes = editNotes
-      await updatePortfolioItem(id, payload)
-      setEditingId(null)
-      await loadData()
-    } catch (err: any) {
-      setError('保存失败: ' + (err?.message || String(err)))
-    } finally {
-      setSavingEdit(false)
-    }
-  }
-
-  // 按市场分组，组内按人民币市值降序
-  const grouped = groupAndSortByMarketValue(items, summary)
   const closedStocksByMarket = groupByMarket(closedStocks, ['A股', '港股', '美股'])
   const closedOptionsByMarket = groupByMarket(closedOptions, ['美股', '港股'])
 
@@ -435,141 +381,13 @@ export default function PortfolioPage() {
           <div className="py-20 text-center text-gray-500">加载中...</div>
         ) : (
           <div className="space-y-4">
-            {/* 持仓表格 — 按市场分组 */}
+            {/* 持仓表格 — 合并为单一板块，含市场筛选与联动汇总 */}
             {items.length === 0 ? (
               <div className="rounded-lg bg-white p-10 text-center text-gray-500 shadow">
                 暂无持仓记录，点击右上角「添加持仓」开始配置
               </div>
             ) : (
-              marketOrder.map(market => {
-                const marketItems = grouped[market] || []
-
-                if (marketItems.length === 0) return null
-
-                // 市场小计：与后端 pnl.py 口径一致（仅对现价与成本齐全的标的算盈亏并扣手续费）
-                const nativeMarketValue = marketItems.reduce((s, i) => s + ((calcMarketValue(i) ?? 0)), 0)
-                const nativeCost = marketItems.reduce((s, i) => s + ((i.avg_cost ?? 0) * (i.shares ?? 0)), 0)
-                let pairedMv = 0
-                let pairedCost = 0
-                let pairedFee = 0
-                marketItems.forEach((i) => {
-                  if (i.last_price !== null && i.avg_cost !== null && i.shares !== null) {
-                    pairedMv += i.last_price * i.shares
-                    pairedCost += i.avg_cost * i.shares
-                    pairedFee += i.fee || 0
-                  }
-                })
-                const nativeProfit = pairedMv - pairedCost - pairedFee
-                const nativeProfitRate = pairedCost > 0 ? (nativeProfit / pairedCost * 100) : null
-                const nativeSymbol = getMarketCurrency(market)
-
-                return (
-                  <div key={market} className="rounded-lg bg-white shadow">
-                    <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-                      <h2 className="text-lg font-bold text-gray-900">{market} 持仓</h2>
-                      <div className="flex gap-4 text-sm">
-                        <span className="text-gray-500">市值: <span className="font-semibold text-gray-900">{nativeSymbol}{formatNumber(nativeMarketValue, 2)}</span></span>
-                        <span className="text-gray-500">成本: <span className="font-semibold text-gray-900">{nativeSymbol}{formatNumber(nativeCost, 2)}</span></span>
-                        <span className="text-gray-500">盈亏: <span className={`font-semibold ${profitColor(nativeProfitRate)}`}>{' '}{(nativeProfit >= 0 ? '+' : '')}{nativeSymbol}{formatNumber(nativeProfit, 2)}</span></span>
-                        <span className={`font-semibold ${profitColor(nativeProfitRate)}`}>
-                          {nativeProfitRate !== null
-                            ? (nativeProfitRate >= 0 ? '+' : '') + formatNumber(nativeProfitRate, 2) + '%' : ''}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead className="bg-gray-50">
-                          <tr>
-                            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">代码</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">名称</th>
-                            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">持仓数量</th>
-                            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">平均成本</th>
-                            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">最新价</th>
-                            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">市值</th>
-                            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">手续费</th>
-                            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">盈亏</th>
-                            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">备注</th>
-                            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-gray-500">操作</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200">
-                          {marketItems.map((item) => {
-                            const isEditing = editingId === item.id
-                            const currencySymbol = getMarketCurrency(item.market)
-                            const marketValue = calcMarketValue(item)
-                            const costValue = item.avg_cost !== null && item.shares !== null ? item.avg_cost * item.shares : null
-                            const feeValue = item.fee || 0
-                            const profit = marketValue !== null && costValue !== null ? marketValue - costValue - feeValue : null
-                            const profitRate = profit !== null && costValue !== null && costValue > 0 ? (profit / costValue) * 100 : null
-                            return (
-                              <tr key={item.id} className="hover:bg-gray-50">
-                                <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900">{item.code}</td>
-                                <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{item.name}</td>
-                                <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900">
-                                  {isEditing ? (
-                                    <input type="number" value={editShares} onChange={(e) => setEditShares(e.target.value)} min="0" step="1" autoFocus
-                                      className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                                  ) : formatShares(item.shares)}
-                                </td>
-                                <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900">
-                                  {isEditing ? (
-                                    <input type="number" value={editCost} onChange={(e) => setEditCost(e.target.value)} min="0" step="0.01"
-                                      className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                                  ) : (item.avg_cost !== null ? `${currencySymbol}${formatNumber(item.avg_cost, 2)}` : '-')}
-                                </td>
-                                <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900">
-                                  {item.last_price !== null ? (
-                                    <span>{currencySymbol}{formatNumber(item.last_price, 2)}<span className="ml-1 text-xs text-gray-400">({item.last_price_date})</span></span>
-                                  ) : '-'}
-                                </td>
-                                <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-gray-900">
-                                  {marketValue !== null ? `${currencySymbol}${formatNumber(marketValue, 2)}` : '-'}
-                                </td>
-                                <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900">
-                                  {isEditing ? (
-                                    <input type="number" value={editFee} onChange={(e) => setEditFee(e.target.value)} min="0" step="0.01"
-                                      className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                                  ) : (item.fee !== null && item.fee !== 0 ? `${currencySymbol}${formatNumber(item.fee, 2)}` : '-')}
-                                </td>
-                                <td className={`whitespace-nowrap px-4 py-3 text-right text-sm font-semibold ${profitColor(profitRate)}`}>
-                                  {profit !== null ? (
-                                    <span>{(profit >= 0 ? '+' : '')}{currencySymbol}{formatNumber(Math.abs(profit), 2)}
-                                      {profitRate !== null && <span className="ml-1 text-xs">({(profitRate >= 0 ? '+' : '') + formatNumber(profitRate, 2)}%)</span>}
-                                    </span>
-                                  ) : '-'}
-                                </td>
-                                <td className="px-4 py-3 text-left text-sm text-gray-700">
-                                  {isEditing ? (
-                                    <input type="text" value={editNotes} onChange={(e) => setEditNotes(e.target.value)}
-                                      placeholder="备注"
-                                      className="w-28 rounded border border-gray-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                                  ) : <NotesCell notes={item.notes} />}
-                                </td>
-                                <td className="whitespace-nowrap px-4 py-3 text-center text-sm">
-                                  {isEditing ? (
-                                    <div className="flex items-center justify-center gap-2">
-                                      <button onClick={() => handleEditSave(item.id)} disabled={savingEdit}
-                                        className="rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50">{savingEdit ? '保存中' : '保存'}</button>
-                                      <button onClick={handleEditCancel}
-                                        className="rounded bg-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-300">取消</button>
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center justify-center gap-3">
-                                      <button onClick={() => handleEditStart(item)} className="text-blue-600 hover:text-blue-800 hover:underline">编辑</button>
-                                      <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:text-red-800 hover:underline">删除</button>
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )
-              })
+              <HoldingsTable items={items} summary={summary} onChanged={loadData} onError={setError} />
             )}
 
             {/* ===== 已清仓区域 — 移至底部，取消折叠，带滚动条 ===== */}
