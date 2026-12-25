@@ -9,6 +9,7 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  ResponsiveContainer,
 } from 'recharts'
 import CollapsibleSection from '@/components/CollapsibleSection'
 import {
@@ -140,16 +141,20 @@ export default function ValuationPanel({
           <div className="mb-8 rounded-lg bg-white p-6 shadow">
             <h2 className="mb-1 text-xl font-bold">ROE / ROIC / 资产负债率（年度）</h2>
             <p className="mb-4 text-xs text-gray-400">巴菲特最看重的长期记录：连续高 ROE 是好生意的指纹</p>
-            <LineChart data={quality} width={undefined} height={300}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="year" />
-              <YAxis tickFormatter={(v) => v + '%'} />
-              <Tooltip formatter={(v) => (v === null ? '-' : Number(v).toFixed(1) + '%')} />
-              <Legend />
-              <Line type="monotone" dataKey="roe" name="ROE" stroke="#dc2626" strokeWidth={2} connectNulls />
-              <Line type="monotone" dataKey="roic" name="ROIC" stroke="#2563eb" strokeWidth={2} connectNulls />
-              <Line type="monotone" dataKey="debt_asset_ratio" name="资产负债率" stroke="#9ca3af" strokeWidth={1.5} strokeDasharray="5 3" connectNulls />
-            </LineChart>
+            <div className="h-[300px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={quality}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="year" />
+                  <YAxis tickFormatter={(v) => v + '%'} />
+                  <Tooltip formatter={(v) => (v === null ? '-' : Number(v).toFixed(1) + '%')} />
+                  <Legend />
+                  <Line type="monotone" dataKey="roe" name="ROE" stroke="#dc2626" strokeWidth={2} connectNulls />
+                  <Line type="monotone" dataKey="roic" name="ROIC" stroke="#2563eb" strokeWidth={2} connectNulls />
+                  <Line type="monotone" dataKey="debt_asset_ratio" name="资产负债率" stroke="#9ca3af" strokeWidth={1.5} strokeDasharray="5 3" connectNulls />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
 
           {qualityCards.length > 0 && (

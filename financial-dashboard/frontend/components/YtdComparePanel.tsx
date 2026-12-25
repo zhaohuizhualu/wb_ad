@@ -24,24 +24,40 @@ export default function YtdComparePanel() {
   const [ytd, setYtd] = useState<YtdCompareResponse | null>(null)
   const [lt, setLt] = useState<LookThroughResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [ltLoading, setLtLoading] = useState(false)
   const [tab, setTab] = useState<'compare' | 'lookthrough'>('compare')
 
   useEffect(() => {
     let active = true
     setLoading(true)
-    Promise.all([
-      getYtdCompare().catch(() => null),
-      getLookThrough().catch(() => null),
-    ]).then(([y, l]) => {
-      if (!active) return
-      setYtd(y)
-      setLt(l)
-      setLoading(false)
-    })
+    getYtdCompare()
+      .catch(() => null)
+      .then((y) => {
+        if (!active) return
+        setYtd(y)
+        setLoading(false)
+      })
     return () => {
       active = false
     }
   }, [])
+
+  // 透视盈余涉及实时估值抓取，切到对应 Tab 时再懒加载
+  useEffect(() => {
+    if (tab !== 'lookthrough' || lt !== null) return
+    let active = true
+    setLtLoading(true)
+    getLookThrough()
+      .catch(() => null)
+      .then((l) => {
+        if (!active) return
+        setLt(l)
+        setLtLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [tab, lt])
 
   if (loading) {
     return (
@@ -121,7 +137,11 @@ export default function YtdComparePanel() {
         </>
       )}
 
-      {tab === 'lookthrough' && lt && (
+      {tab === 'lookthrough' && ltLoading && (
+        <div className="py-8 text-center text-sm text-gray-400">透视盈余加载中...</div>
+      )}
+
+      {tab === 'lookthrough' && !ltLoading && lt && (
         <>
           <p className="mb-4 text-xs text-gray-500">
             经营者视角：按持股比例，这些公司的净利润里有多少归属你（巴菲特的「透视盈余」）。
@@ -146,7 +166,12 @@ export default function YtdComparePanel() {
                       {it.ownership_pct !== null ? it.ownership_pct.toFixed(6) + '%' : '-'}
                     </td>
                     <td className="px-4 py-3 text-gray-700">{it.latest_year ?? '-'}</td>
-                    <td className="px-4 py-3 text-gray-700">{fmtMoney(it.net_profit)}</td>
+                    <td className="px-4 py-3 text-gray-700">
+                      {fmtMoney(it.net_profit)}
+                      {it.net_profit !== null && it.net_profit !== undefined && (
+                        <span className="ml-1 text-xs text-gray-400">{it.currency === 'USD' ? '美元' : it.currency === 'HKD' ? '港元' : '元'}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-semibold text-gray-900">
                       {it.my_profit !== null ? fmtMoney(it.my_profit) : '-'}
                       <span className="ml-1 text-xs text-gray-400">{it.currency === 'USD' ? '美元' : it.currency === 'HKD' ? '港元' : '元'}</span>

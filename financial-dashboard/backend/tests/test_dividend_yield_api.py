@@ -57,8 +57,8 @@ def stub_fetches(monkeypatch):
     # 打桩最底层的 kline 抓取（返回 (price, date)），覆盖 secid 转换与解包路径。
     # adjust 参数是复权口径（股息率传 raw），桩不关心但需兼容签名。
     monkeypatch.setattr(
-        service.kline, "get_year_end_close",
-        lambda secid, year, adjust="raw": (prices.get(year), "date"),
+        service.kline, "get_year_end_closes",
+        lambda secid, years, adjust="raw": {y: prices.get(y) for y in years},
     )
 
 
@@ -114,7 +114,8 @@ def test_pre_disclosure_excluded_from_total(client, company, annual_years, monke
     ]
     monkeypatch.setattr(service.market_data, "fetch_dividend_records", lambda code: rows)
     monkeypatch.setattr(
-        service.kline, "get_year_end_close", lambda secid, year, adjust="raw": (1600.0, "date")
+        service.kline, "get_year_end_closes",
+        lambda secid, years, adjust="raw": {y: 1600.0 for y in years},
     )
     body = client.get(
         "/api/dividend-yield-history", params={"code": "600519.SH"}

@@ -7,6 +7,7 @@ api 层只做参数与路由。
 YTD 计算带进程内缓存与互斥锁：一次计算要抓多个行情源，耗时可达数十秒，
 并发请求必须共享同一次计算（否则会把上游打到限流）。
 """
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 import threading
 import time
@@ -43,6 +44,8 @@ _INDEX_CURRENT_TTL = 30 * 60
 
 # YTD 响应级缓存：完整结果 30min，部分失败 5min（防抖动期反复慢查询）
 _YTD_CACHE = {"ts": 0, "ok": False, "data": None}
+_LT_CACHE = {"ts": 0, "data": None}
+_LT_TTL = 5 * 60
 # YTD 计算互斥锁：预热线程与请求共用
 _YTD_LOCK = threading.Lock()
 
@@ -168,7 +171,7 @@ class ValuationService:
         indexes = {name: self._index_ytd(name, secid, this_year)
                    for name, secid in INDEX_SECIDS.items()}
 
-        total_value = 0.0
+        weighted_value = 0.0
         weighted_sum = 0.0
         details = []
         try:
@@ -190,10 +193,10 @@ class ValuationService:
 
             base_price, base_date = self._year_start_price(position.code)
             value = cur_price * position.shares * rate
-            total_value += value
 
             ytd = pct_change(cur_price, base_price)
             if ytd is not None:
+                weighted_value += value
                 weighted_sum += ytd * value
             details.append({
                 "code": position.code,
@@ -207,7 +210,7 @@ class ValuationService:
 
         result = {
             "year": this_year,
-            "portfolio_ytd": round(weighted_sum / total_value, 2) if total_value > 0 else None,
+            "portfolio_ytd": round(weighted_sum / weighted_value, 2) if weighted_value > 0 else None,
             "indexes": indexes,
             "details": details,
             "generated_at": time.strftime("%Y-%m-%d %H:%M"),
@@ -332,36 +335,42 @@ class ValuationService:
     # ------------------------------------------------------------------
 
     def look_through(self) -> dict:
-        """每个持仓归属我的净利润 + EPS 增速 vs 股价表现。"""
-        companies = {c.code: c for c in self.companies.all()}
+        """每个持仓归属我的净利润 + EPS 增速 vs 股价表现（带缓存与并发抓取）。"""
+        if _LT_CACHE["data"] is not None and time.time() - _LT_CACHE["ts"] < _LT_TTL:
+            return dict(_LT_CACHE["data"])
+
+        companies = {normalize_code(c.code): c for c in self.companies.all()}
         metrics_by_company = {}
         for metric in self.metrics.annual_all():
             metrics_by_company.setdefault(metric.company_id, []).append(metric)
-        metrics_by_code = {
-            code: metrics_by_company.get(company.id, []) for code, company in companies.items()
-        }
+
+        targets = []
+        for position in self.portfolio.list_chronological():
+            company = companies.get(normalize_code(position.code))
+            series = metrics_by_company.get(company.id, []) if company else []
+            if company is None or not position.shares or not series:
+                continue
+            targets.append((position, company, series))
+
+        # 仅并发执行外部行情请求；SQLAlchemy 会话留在主线程
+        def _fetch_one(code: str):
+            return market_data.fetch_realtime_valuation(code), self._year_start_price(code)[0]
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            fetched = list(pool.map(lambda t: _fetch_one(t[1].code), targets))
 
         items = []
-        for position in self.portfolio.list_chronological():
-            company = companies.get(position.code.upper())
-            if company is None or not position.shares:
-                continue
-            series = metrics_by_code.get(company.code, [])
-            if not series:
-                continue
-
+        for (position, company, series), (realtime, base_price) in zip(targets, fetched):
             latest = series[-1]
-            realtime = market_data.fetch_realtime_valuation(company.code)
             market_cap = realtime.get("market_cap")
-            price = position.last_price or realtime.get("price")
+            # 优先与 market_cap 同源的实时价，避免旧 last_price 扭曲总股本推算
+            price = realtime.get("price") or position.last_price
             if not market_cap or not price:
                 items.append({"code": position.code, "name": position.name,
                               "error": "无法获取市值"})
                 continue
 
             ownership = ownership_ratio(position.shares, market_cap, price)
-            base_price, _ = self._year_start_price(company.code)
-
             items.append({
                 "code": company.code,
                 "name": position.name,
@@ -379,4 +388,7 @@ class ValuationService:
                 "years_of_data": len(series),
             })
 
-        return {"items": items, "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+        result = {"items": items, "generated_at": time.strftime("%Y-%m-%d %H:%M")}
+        if items and not any("error" in item for item in items):
+            _LT_CACHE.update({"ts": time.time(), "data": result})
+        return result

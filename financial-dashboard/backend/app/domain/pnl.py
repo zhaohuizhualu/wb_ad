@@ -133,46 +133,62 @@ def summarize_portfolio(rows: list, rates: dict) -> dict:
     markets = {name: [] for name in DEFAULT_MARKETS}
     totals = {name: 0.0 for name in DEFAULT_MARKETS}
     cost_totals = {name: 0.0 for name in DEFAULT_MARKETS}
+    paired_mv = {name: 0.0 for name in DEFAULT_MARKETS}
+    paired_cost = {name: 0.0 for name in DEFAULT_MARKETS}
+    paired_fee = {name: 0.0 for name in DEFAULT_MARKETS}
 
     for item in rows:
         market = item["market"]
         if market not in markets:
             markets[market] = []
-            totals[market] = 0.0
-            cost_totals[market] = 0.0
+            totals[market] = cost_totals[market] = 0.0
+            paired_mv[market] = paired_cost[market] = paired_fee[market] = 0.0
         markets[market].append(item)
 
         rate = rates.get(market_to_currency(market), 1.0)
         shares = item["shares"]
-        if item["last_price"] is not None and shares is not None:
-            totals[market] += item["last_price"] * shares * rate
-        if item["avg_cost"] is not None and shares is not None:
-            cost_totals[market] += item["avg_cost"] * shares * rate
+        if shares is None:
+            continue
+        last_price = item["last_price"]
+        avg_cost = item["avg_cost"]
+        if last_price is not None:
+            totals[market] += last_price * shares * rate
+        if avg_cost is not None:
+            cost_totals[market] += avg_cost * shares * rate
+        # 仅对「现价与成本同时齐全」的持仓算盈亏并扣手续费，
+        # 避免缺价产生 -100% 假亏损或与明细行口径不一致。
+        if last_price is not None and avg_cost is not None:
+            paired_mv[market] += last_price * shares * rate
+            paired_cost[market] += avg_cost * shares * rate
+            paired_fee[market] += safe_float(item.get("fee", 0)) * rate
 
-    summary = {
-        market: {
+    summary = {}
+    for market, items in markets.items():
+        if not items:
+            continue
+        profit = paired_mv[market] - paired_cost[market] - paired_fee[market]
+        summary[market] = {
             "items": items,
             "total_market_value": round(totals[market], 2),
             "total_cost": round(cost_totals[market], 2),
-            "total_profit": round(totals[market] - cost_totals[market], 2),
+            "total_profit": round(profit, 2),
             "profit_rate": (
-                round((totals[market] - cost_totals[market]) / cost_totals[market] * 100, 2)
-                if cost_totals[market] > 0 else None
+                round(profit / paired_cost[market] * 100, 2)
+                if paired_cost[market] > 0 else None
             ),
         }
-        for market, items in markets.items()
-        if items
-    }
 
     grand_total = sum(totals.values())
     grand_cost = sum(cost_totals.values())
+    grand_paired_cost = sum(paired_cost.values())
+    grand_profit = sum(paired_mv.values()) - grand_paired_cost - sum(paired_fee.values())
 
     return {
         "markets": summary,
         "grand_total": round(grand_total, 2),
         "grand_cost": round(grand_cost, 2),
-        "grand_profit": round(grand_total - grand_cost, 2),
+        "grand_profit": round(grand_profit, 2),
         "grand_profit_rate": (
-            round((grand_total - grand_cost) / grand_cost * 100, 2) if grand_cost > 0 else None
+            round(grand_profit / grand_paired_cost * 100, 2) if grand_paired_cost > 0 else None
         ),
     }

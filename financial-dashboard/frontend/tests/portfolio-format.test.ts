@@ -71,8 +71,9 @@ describe('formatCurrency', () => {
 
   it('空值与负数', () => {
     expect(formatCurrency(null)).toBe('-')
-    // 负数不进入亿/万分支，直接千分位输出
-    expect(formatCurrency(-500)).toBe('¥-500.00')
+    expect(formatCurrency(-500)).toBe('-¥500.00')
+    expect(formatCurrency(-123456)).toBe('-¥12.35万')
+    expect(formatCurrency(-2_5000_0000, 'HK$')).toBe('-HK$2.50亿')
   })
 })
 

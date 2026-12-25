@@ -54,7 +54,7 @@ class DividendHistoryService:
         # 同一份抓取派生两个口径：股息率用每股派息，总额用派息×当年股本。
         dividend_by_year = aggregate_dividend_by_year(rows)
         amount_by_year = aggregate_amount_by_year(rows)
-        prices = {year: year_end_close(code, year) for year in years}
+        prices = kline.get_year_end_closes(to_secid(code), years, adjust="raw")
         series = build_yield_series(years, dividend_by_year, prices)
         result["series"] = attach_amount_to_series(series, amount_by_year)
         return result

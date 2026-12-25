@@ -29,6 +29,9 @@ def aggregate_dividend_by_year(rows) -> dict:
     """
     by_year = {}
     for row in rows or []:
+        progress = str(row.get("ASSIGN_PROGRESS") or "")
+        if progress and progress != "实施分配":
+            continue
         report_date = str(row.get("REPORT_DATE") or "")
         year_text = report_date[:4]
         if not year_text.isdigit():

@@ -1,12 +1,10 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useState } from 'react'
 import {
-  getDividends,
   addDividend,
   updateDividend,
   deleteDividend,
-  getPortfolioSummary,
   Dividend,
   PortfolioSummary,
 } from '@/lib/api'
@@ -18,14 +16,20 @@ const MARKET_ORDER = ['A股', '港股', '美股']
 /**
  * 股息收入面板。
  *
- * 按市场分组、各自币种展示，同时给出折算人民币的合计。折算用的是
- * portfolio summary 里的汇率——与持仓页共用同一来源，避免两页对同一笔
- * 股息给出不同的换算结果。
+ * 数据与汇率由父页面 portfolio/page.tsx 统一拉取并传入，避免重复请求，
+ * 并保证增删改后顶部「股息」总览卡片与明细实时同步。
  */
-export default function DividendPanel() {
-  const [items, setItems] = useState<Dividend[]>([])
-  const [summary, setSummary] = useState<PortfolioSummary | null>(null)
-  const [loading, setLoading] = useState(true)
+export default function DividendPanel({
+  items,
+  summary,
+  loading,
+  onChanged,
+}: {
+  items: Dividend[]
+  summary: PortfolioSummary | null
+  loading: boolean
+  onChanged: () => Promise<void>
+}) {
   const [showForm, setShowForm] = useState(false)
   const [formMarket, setFormMarket] = useState('A股')
   const [formCode, setFormCode] = useState('')
@@ -36,24 +40,6 @@ export default function DividendPanel() {
   const [formNotes, setFormNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const [divs, sum] = await Promise.all([
-        getDividends().catch(() => []),
-        getPortfolioSummary().catch(() => null),
-      ])
-      setItems(divs)
-      setSummary(sum)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    load()
-  }, [load])
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -79,7 +65,7 @@ export default function DividendPanel() {
       })
       setShowForm(false)
       setFormCode(''); setFormName(''); setFormShares(''); setFormDps(''); setFormDate(''); setFormNotes('')
-      await load()
+      await onChanged()
     } catch (err: any) {
       setError('添加失败: ' + (err?.message || String(err)))
     } finally {
@@ -90,12 +76,12 @@ export default function DividendPanel() {
   const handleDelete = async (id: number) => {
     if (!confirm('确定删除这条股息记录？')) return
     await deleteDividend(id)
-    await load()
+    await onChanged()
   }
 
   const handleUpdate = async (id: number, data: Partial<Dividend>) => {
     await updateDividend(id, data)
-    await load()
+    await onChanged()
   }
 
   // 分市场统计（各自币种）

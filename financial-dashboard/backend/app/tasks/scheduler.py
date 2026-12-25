@@ -56,6 +56,6 @@ def start_scheduler() -> None:
     logger.info(
         "定时任务已启动，每日 {:02d}:{:02d} 更新数据", settings.UPDATE_HOUR, settings.UPDATE_MINUTE
     )
-    # 启动时立即预热 YTD 缓存（后台线程，不阻塞）
+    # 启动时立即在后台预热 YTD 缓存与同步公司财报，不阻塞 API 就绪
     warm_ytd_cache()
-    sync_target_companies()
+    threading.Thread(target=sync_target_companies, daemon=True).start()

@@ -27,11 +27,14 @@ def _derived_fields(metric: dict, index: dict, is_quarterly: bool) -> dict:
 
     previous_quarter = None
     if is_quarterly and report_type in _QUARTER_ORDER:
-        position = _QUARTER_ORDER.index(report_type)
-        if position > 0:
-            previous_quarter = index.get((year, _QUARTER_ORDER[position - 1]))
+        if report_type == "h1":
+            previous_quarter = index.get((year - 1, "h2"))
         else:
-            previous_quarter = index.get((year - 1, "q4"))
+            position = _QUARTER_ORDER.index(report_type)
+            if position > 0:
+                previous_quarter = index.get((year, _QUARTER_ORDER[position - 1]))
+            else:
+                previous_quarter = index.get((year - 1, "q4"))
 
     def yoy(field):
         return growth_rate(metric.get(field), previous_year.get(field)) if previous_year else None

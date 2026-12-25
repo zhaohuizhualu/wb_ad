@@ -17,7 +17,7 @@ export default function ClosedSummary({
   totals: { cost: number; profit: number; profitRate: number | null }
 }) {
   const { cost, profit, profitRate } = totals
-  const hasData = cost > 0
+  const hasData = closedStocks.length > 0 || closedOptions.length > 0
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-4">

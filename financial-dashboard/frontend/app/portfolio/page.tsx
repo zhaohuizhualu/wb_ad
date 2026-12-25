@@ -446,11 +446,21 @@ export default function PortfolioPage() {
 
                 if (marketItems.length === 0) return null
 
-                // 市场小计：用本市场原币种计算（明细与汇总口径一致）
+                // 市场小计：与后端 pnl.py 口径一致（仅对现价与成本齐全的标的算盈亏并扣手续费）
                 const nativeMarketValue = marketItems.reduce((s, i) => s + ((calcMarketValue(i) ?? 0)), 0)
                 const nativeCost = marketItems.reduce((s, i) => s + ((i.avg_cost ?? 0) * (i.shares ?? 0)), 0)
-                const nativeProfit = nativeMarketValue - nativeCost
-                const nativeProfitRate = nativeCost > 0 ? (nativeProfit / nativeCost * 100) : null
+                let pairedMv = 0
+                let pairedCost = 0
+                let pairedFee = 0
+                marketItems.forEach((i) => {
+                  if (i.last_price !== null && i.avg_cost !== null && i.shares !== null) {
+                    pairedMv += i.last_price * i.shares
+                    pairedCost += i.avg_cost * i.shares
+                    pairedFee += i.fee || 0
+                  }
+                })
+                const nativeProfit = pairedMv - pairedCost - pairedFee
+                const nativeProfitRate = pairedCost > 0 ? (nativeProfit / pairedCost * 100) : null
                 const nativeSymbol = getMarketCurrency(market)
 
                 return (
@@ -622,7 +632,12 @@ export default function PortfolioPage() {
         )}
 
         {/* ===== 股息收入（页面最下方） ===== */}
-        <DividendPanel />
+        <DividendPanel
+          items={dividends}
+          summary={summary}
+          loading={loading}
+          onChanged={loadData}
+        />
       </div>
     </main>
   )

@@ -46,6 +46,9 @@ STOCK_YEAR_BASE = {
     "AAPL.O": {2026: 355.58},
 }
 
+# 历史已完成年份的不复权年末收盘价不可变，进程内长期缓存
+_YEAR_END_CACHE = {}
+
 # 东财 push2his 熔断器：拒连期每个标的白等 8s 太贵，连续失败 3 次后
 # 15 分钟内直接跳过东财走兜底源
 _em_circuit = {"fail": 0, "open_until": 0}
@@ -102,19 +105,21 @@ def _tencent_kline(secid: str, beg: str, end: str, adjust: str = "qfq") -> list:
     symbol = _secid_to_tencent(secid)
     if not symbol:
         return []
+    # 腾讯接口复权位留空即不复权，传 "raw" 无效；不复权时禁止回退 qfqday
+    fq = "" if adjust == "raw" else adjust
     for attempt in range(3):
         try:
             beg_fmt = "%s-%s-%s" % (beg[:4], beg[4:6], beg[6:8])
             end_fmt = "%s-%s-%s" % (end[:4], end[4:6], end[6:8])
             resp = requests.get(
                 "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get",
-                params={"param": "%s,day,%s,%s,320,%s" % (symbol, beg_fmt, end_fmt, adjust)},
+                params={"param": "%s,day,%s,%s,320,%s" % (symbol, beg_fmt, end_fmt, fq)},
                 headers=EASTMONEY_HEADERS,
                 timeout=10,
             )
             # 结构: data -> {symbol} -> {day|qfqday: [[date, open, close, high, low, vol], ...]}
             sym_data = (resp.json().get("data") or {}).get(symbol) or {}
-            rows = sym_data.get("day") or sym_data.get("qfqday") or []
+            rows = sym_data.get("day") or ([] if adjust == "raw" else sym_data.get("qfqday") or [])
             result = [{"date": r[0], "close": float(r[2])} for r in rows if len(r) >= 3]
             if result:
                 logger.info("K线使用腾讯兜底源 {} ({}条, 第{}次尝试)", secid, len(result), attempt + 1)
@@ -176,6 +181,37 @@ def get_year_end_close(secid: str, year: int, adjust: str = "raw"):
     if klines:
         return klines[-1]["close"], klines[-1]["date"]
     return None, None
+
+
+def get_year_end_closes(secid: str, years, adjust: str = "raw") -> dict:
+    """批量获取多年年末收盘价：单次区间抓取 + 已完结年份长期缓存。"""
+    import datetime
+
+    current_year = datetime.date.today().year
+    prices = {}
+    missing = []
+    for year in sorted({int(y) for y in years}):
+        cache_key = (secid, year, adjust)
+        if year < current_year and cache_key in _YEAR_END_CACHE:
+            prices[year] = _YEAR_END_CACHE[cache_key]
+        else:
+            missing.append(year)
+
+    if missing:
+        klines = fetch_index_kline(
+            secid, "%d0101" % missing[0], "%d1231" % missing[-1], adjust
+        )
+        last_by_year = {}
+        for row in klines:
+            date = row.get("date") or ""
+            if len(date) >= 4 and date[:4].isdigit():
+                last_by_year[int(date[:4])] = row.get("close")
+        for year in missing:
+            price = last_by_year.get(year)
+            prices[year] = price
+            if price is not None and year < current_year:
+                _YEAR_END_CACHE[(secid, year, adjust)] = price
+    return prices
 
 
 def get_index_current(secid: str):
