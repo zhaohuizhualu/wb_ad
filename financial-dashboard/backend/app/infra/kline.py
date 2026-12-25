@@ -184,7 +184,7 @@ def get_year_end_close(secid: str, year: int, adjust: str = "raw"):
 
 
 def get_year_end_closes(secid: str, years, adjust: str = "raw") -> dict:
-    """批量获取多年年末收盘价：单次区间抓取 + 已完结年份长期缓存。"""
+    """批量获取多年年末收盘价：先单次区间抓取，截断缺失年份逐年补抓并缓存。"""
     import datetime
 
     current_year = datetime.date.today().year
@@ -197,20 +197,27 @@ def get_year_end_closes(secid: str, years, adjust: str = "raw") -> dict:
         else:
             missing.append(year)
 
-    if missing:
+    if not missing:
+        return prices
+
+    # 东财熔断中时直接逐年走兜底：腾讯单次最多 320 条日 K，多年区间必截断。
+    last_by_year = {}
+    if len(missing) == 1 or time.time() >= _em_circuit["open_until"]:
         klines = fetch_index_kline(
             secid, "%d0101" % missing[0], "%d1231" % missing[-1], adjust
         )
-        last_by_year = {}
         for row in klines:
             date = row.get("date") or ""
             if len(date) >= 4 and date[:4].isdigit():
                 last_by_year[int(date[:4])] = row.get("close")
-        for year in missing:
-            price = last_by_year.get(year)
-            prices[year] = price
-            if price is not None and year < current_year:
-                _YEAR_END_CACHE[(secid, year, adjust)] = price
+
+    for year in missing:
+        price = last_by_year.get(year)
+        if price is None:
+            price, _ = get_year_end_close(secid, year, adjust)
+        prices[year] = price
+        if price is not None and year < current_year:
+            _YEAR_END_CACHE[(secid, year, adjust)] = price
     return prices
 
 
