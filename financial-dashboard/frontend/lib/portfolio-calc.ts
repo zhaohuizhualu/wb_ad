@@ -15,7 +15,10 @@ import type {
   PortfolioItem,
   PortfolioSummary,
 } from '@/lib/api'
-import { calcMarketValue, getMarketRate, round2 } from './portfolio-format'
+import { calcMarketValue, getMarketCurrency, getMarketRate, round2 } from './portfolio-format'
+
+/** 市场筛选的默认项：显示全部市场的持仓。 */
+export const MARKET_FILTER_ALL = '全部'
 
 /** 按市场分组（保持出现顺序，不排序）。 */
 export function groupByMarket<T extends { market: string }>(
@@ -47,6 +50,82 @@ export function groupAndSortByMarketValue(
     })
   })
   return grouped
+}
+
+/** 市场筛选：默认项返回全部，否则只保留对应市场的持仓（不修改入参）。 */
+export function filterHoldingsByMarket(
+  items: PortfolioItem[],
+  marketFilter: string
+): PortfolioItem[] {
+  if (!marketFilter || marketFilter === MARKET_FILTER_ALL) return [...items]
+  return items.filter((item) => item.market === marketFilter)
+}
+
+/** 合并后的持仓排序：跨市场按「人民币市值」降序；市值缺失排最后（不修改入参）。 */
+export function sortHoldingsByCnyMarketValue(
+  items: PortfolioItem[],
+  summary: PortfolioSummary | null
+): PortfolioItem[] {
+  return [...items].sort((a, b) => {
+    const mvA = (calcMarketValue(a) ?? -Infinity) * getMarketRate(a.market, summary)
+    const mvB = (calcMarketValue(b) ?? -Infinity) * getMarketRate(b.market, summary)
+    return mvB - mvA
+  })
+}
+
+export interface HoldingsTotals {
+  marketValue: number
+  cost: number
+  profit: number
+  profitRate: number | null
+  currency: string
+  /** true 表示跨市场按当日汇率折算成人民币后的汇总 */
+  convertedToCny: boolean
+}
+
+/**
+ * 持仓板块汇总行：
+ * - 选定具体市场：只汇总该市场持仓，保持该市场原货币（不换算）；
+ * - 默认（全部市场）：各市场先按当日汇率折人民币再相加，统一用 ¥ 表示。
+ *
+ * 口径与后端 summarize_portfolio 一致：市值/成本缺失按 0；
+ * 盈亏仅对「现价与成本齐全」的标的计算并扣手续费，避免缺价产生假亏损；
+ * 配对成本为 0 时收益率为 null。
+ */
+export function calcHoldingsTotals(
+  items: PortfolioItem[],
+  summary: PortfolioSummary | null,
+  marketFilter: string
+): HoldingsTotals {
+  const singleMarket = !marketFilter || marketFilter === MARKET_FILTER_ALL ? null : marketFilter
+  const scoped = singleMarket ? items.filter((i) => i.market === singleMarket) : items
+  const rateOf = (item: PortfolioItem) => (singleMarket ? 1 : getMarketRate(item.market, summary))
+
+  let marketValue = 0
+  let cost = 0
+  let pairedMv = 0
+  let pairedCost = 0
+  let pairedFee = 0
+  for (const item of scoped) {
+    const rate = rateOf(item)
+    marketValue += (calcMarketValue(item) ?? 0) * rate
+    cost += ((item.avg_cost ?? 0) * (item.shares ?? 0)) * rate
+    if (item.last_price !== null && item.avg_cost !== null && item.shares !== null) {
+      pairedMv += item.last_price * item.shares * rate
+      pairedCost += item.avg_cost * item.shares * rate
+      pairedFee += (item.fee || 0) * rate
+    }
+  }
+  const profit = pairedMv - pairedCost - pairedFee
+  const profitRate = pairedCost > 0 ? (profit / pairedCost) * 100 : null
+  return {
+    marketValue: round2(marketValue),
+    cost: round2(cost),
+    profit: round2(profit),
+    profitRate: profitRate !== null ? round2(profitRate) : null,
+    currency: singleMarket ? getMarketCurrency(singleMarket) : '¥',
+    convertedToCny: singleMarket === null,
+  }
 }
 
 export interface ClosedSummary {
