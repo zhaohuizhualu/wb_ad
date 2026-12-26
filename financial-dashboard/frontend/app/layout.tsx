@@ -30,24 +30,24 @@ export default function RootLayout({
       </head>
       <body>
         <nav className="border-b border-gray-200 bg-white">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
-            <a href="/" className="text-lg font-bold text-gray-900 hover:text-blue-700">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6">
+            <a href="/" className="shrink-0 text-base font-bold text-gray-900 hover:text-blue-700 sm:text-lg">
               金融财务工作站
             </a>
-            <div className="flex gap-6 text-sm">
-              <a href="/" className="text-gray-600 hover:text-blue-600 hover:underline">
+            <div className="flex min-w-0 gap-4 overflow-x-auto whitespace-nowrap text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
+              <a href="/" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
                 工作台
               </a>
-              <a href="/portfolio" className="text-gray-600 hover:text-blue-600 hover:underline">
+              <a href="/portfolio" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
                 我的资产
               </a>
-              <a href="/news" className="text-gray-600 hover:text-blue-600 hover:underline">
+              <a href="/news" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
                 金融资讯
               </a>
-              <a href="/screener" className="text-gray-600 hover:text-blue-600 hover:underline">
+              <a href="/screener" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
                 筛选股票
               </a>
-              <a href="/blog" className="text-gray-600 hover:text-blue-600 hover:underline">
+              <a href="/blog" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
                 我的博客
               </a>
             </div>

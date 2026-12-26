@@ -17,4 +17,7 @@ export {
   getNewsSources, addNewsSource, updateNewsSource, deleteNewsSource,
   getNewsItems, getNewsStatus, refreshNews, joinNewsItems, getBlogPosts,
 } from './news'
+export {
+  getInvestmentNotes, addInvestmentNote, updateInvestmentNote, deleteInvestmentNote,
+} from './investmentNotes'
 export * from './types'

@@ -249,3 +249,18 @@ class NewsItem(Base):
     dedupe_key = Column(String, unique=True, index=True, nullable=False)
     fetched_at = Column(DateTime, server_default=func.now())
 
+
+
+class InvestmentNote(Base):
+    """个股投资笔记：可关联一个股票代码，正文为自由文本。"""
+
+    __tablename__ = "investment_notes"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String)
+    name = Column(String)
+    title = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now())
