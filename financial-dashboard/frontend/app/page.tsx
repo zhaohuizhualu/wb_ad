@@ -1,179 +1,99 @@
-'use client'
-
-import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
-  getCompanies, getNewsSources, getNewsItems, getBlogPosts, joinNewsItems,
-  Company, NewsItem, NewsSource, BlogPost,
-} from '@/lib/api'
-import { filterNewsItems } from '@/lib/news-view'
-import CompanyLogo from '@/components/CompanyLogo'
-import AddCompanyModal from '@/components/home/AddCompanyModal'
-import NewsFeedList from '@/components/news/NewsFeedList'
-
-const NEWS_KINDS = ['全部', '人物', '播客', '订阅', '全网'] as const
-
-const KIND_TO_FILTER: Record<string, string> = {
-  全部: '全部', 人物: '人物', 播客: '播客频道', 订阅: '财经媒体', 全网: '话题关键词',
-}
+  BRAND_NAME,
+  BRAND_TAGLINE,
+  HOME_SECTIONS,
+  FIRM_INTRO,
+  INVESTMENT_PHILOSOPHY,
+  CORE_VALUES,
+  DISCLAIMER,
+} from '@/lib/capital-home'
 
 export default function Home() {
-  const [companies, setCompanies] = useState<Company[]>([])
-  const [newsItems, setNewsItems] = useState<NewsItem[]>([])
-  const [posts, setPosts] = useState<BlogPost[]>([])
-  const [newsKind, setNewsKind] = useState<string>('全部')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [showAddForm, setShowAddForm] = useState(false)
-
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const [companyList, sources, items, blogPosts] = await Promise.all([
-        getCompanies(),
-        getNewsSources().catch(() => [] as NewsSource[]),
-        getNewsItems(20).catch(() => [] as NewsItem[]),
-        getBlogPosts(3).catch(() => [] as BlogPost[]),
-      ])
-      setCompanies(companyList)
-      setNewsItems(joinNewsItems(items, sources))
-      setPosts(blogPosts)
-    } catch (err) {
-      console.error('加载首页数据失败:', err)
-      setError('数据加载失败，请稍后重试')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadData()
-  }, [loadData])
-
-  const visibleNews = filterNewsItems(newsItems, KIND_TO_FILTER[newsKind] || '全部').slice(0, 6)
-
   return (
     <main className="min-h-screen bg-gray-50">
-      <div className="mx-auto max-w-7xl px-6 py-8">
-        <header className="mb-7">
-          <p className="text-sm text-gray-500">公司财务数据 · 金融资讯 · 研究笔记</p>
-        </header>
-
-        {loading && <div className="py-20 text-center text-gray-500">加载中...</div>}
-        {!loading && error && <div className="py-20 text-center text-red-500">{error}</div>}
-
-        {!loading && !error && (
-          <div className="flex flex-col gap-5">
-            {/* 主区：① 公司财务数据 + ② 金融资讯 */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <section className="rounded-2xl border border-gray-100 bg-white shadow-sm lg:col-span-7">
-                <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-gray-900">公司财务数据</h2>
-                    <p className="text-xs text-gray-400">点击公司 logo 查看详情</p>
-                  </div>
-                  <Link href="/screener" className="text-sm text-blue-600 hover:underline">
-                    筛选股票 →
-                  </Link>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+        {/* 第一行：五大板块入口，手机可两列平铺 */}
+        <section data-testid="home-sections" aria-label="板块入口" className="mb-10">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {HOME_SECTIONS.map((section) => (
+              <Link
+                key={section.key}
+                href={section.href}
+                className="group flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 last:col-span-2 sm:last:col-span-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-base font-bold text-gray-900 group-hover:text-blue-700">
+                    {section.label}
+                  </span>
+                  <span className="text-gray-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600" aria-hidden="true">
+                    →
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-4 p-6 sm:grid-cols-3">
-                  {companies.map((company) => (
-                    <Link
-                      key={company.code}
-                      href={`/company/${company.code}`}
-                      className="group flex flex-col items-center rounded-2xl border border-gray-100 bg-white px-3 py-6 shadow-sm transition hover:-translate-y-1 hover:border-blue-100 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      aria-label={`查看${company.name}财务数据`}
-                    >
-                      <CompanyLogo name={company.name} logoUrl={company.logo_url} />
-                      <div className="mt-4 text-center text-sm font-semibold text-gray-900 group-hover:text-blue-700">
-                        {company.name}
-                      </div>
-                    </Link>
-                  ))}
-                  <button
-                    onClick={() => setShowAddForm(true)}
-                    className="group flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-white px-3 py-6 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-50 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-2xl text-blue-600 transition group-hover:bg-blue-200">
-                      +
-                    </div>
-                    <div className="mt-4 text-center text-sm font-semibold text-gray-500 group-hover:text-blue-700">
-                      添加新公司
-                    </div>
-                  </button>
-                </div>
-              </section>
-
-              <section className="rounded-2xl border border-gray-100 bg-white shadow-sm lg:col-span-5">
-                <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-gray-900">金融资讯</h2>
-                    <p className="text-xs text-gray-400">监控来源最新动态</p>
-                  </div>
-                  <Link href="/news" className="text-sm text-blue-600 hover:underline">
-                    管理来源 →
-                  </Link>
-                </div>
-                <div className="flex flex-wrap gap-2 border-b border-gray-100 px-5 py-2.5">
-                  {NEWS_KINDS.map((kind) => (
-                    <button
-                      key={kind}
-                      onClick={() => setNewsKind(kind)}
-                      className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
-                        newsKind === kind
-                          ? 'border-blue-200 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-                      }`}
-                    >
-                      {kind}
-                    </button>
-                  ))}
-                </div>
-                <NewsFeedList items={visibleNews} />
-              </section>
-            </div>
-
-            {/* ③ 我的博客 */}
-            <section className="rounded-2xl border border-gray-100 bg-white shadow-sm">
-              <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">我的博客</h2>
-                  <p className="text-xs text-gray-400">研究笔记 · Daily · 简历</p>
-                </div>
-                <Link href="/blog" className="text-sm text-blue-600 hover:underline">
-                  进入博客 →
-                </Link>
-              </div>
-              <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-3">
-                {posts.length === 0 ? (
-                  <p className="text-sm text-gray-400">暂无博客文章</p>
-                ) : (
-                  posts.map((post) => (
-                    <Link
-                      key={post.slug}
-                      href={post.url}
-                      className="rounded-xl border border-gray-100 p-4 transition hover:border-blue-100 hover:shadow-sm"
-                    >
-                      <div className="text-xs text-gray-400">{post.date}</div>
-                      <div className="mt-1 text-sm font-semibold text-gray-900 hover:text-blue-700">
-                        {post.title}
-                      </div>
-                    </Link>
-                  ))
-                )}
-              </div>
-            </section>
+                <p className="mt-2 text-xs leading-relaxed text-gray-500">{section.desc}</p>
+              </Link>
+            ))}
           </div>
-        )}
-      </div>
+        </section>
 
-      {showAddForm && (
-        <AddCompanyModal
-          onClose={() => setShowAddForm(false)}
-          onAdded={() => { setShowAddForm(false); loadData() }}
-        />
-      )}
+        {/* 品牌主视觉 */}
+        <section className="mb-10 rounded-3xl border border-gray-200 bg-white px-6 py-10 shadow-sm sm:px-10 sm:py-14">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-blue-600">CAPITAL MANAGEMENT</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
+            {BRAND_NAME}
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg">
+            {BRAND_TAGLINE}
+          </p>
+        </section>
+
+        {/* 公司介绍 */}
+        <section data-testid="firm-intro" className="mb-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 className="text-xl font-bold text-gray-900">{FIRM_INTRO.heading}</h2>
+          <div className="mt-4 space-y-3 text-sm leading-7 text-gray-600 sm:text-base">
+            {FIRM_INTRO.paragraphs.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </div>
+        </section>
+
+        {/* 投资哲学 */}
+        <section data-testid="investment-philosophy" className="mb-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-5">
+            <h2 className="text-xl font-bold text-gray-900">投资哲学</h2>
+            <p className="mt-1 text-xs text-gray-400">我们如何判断一家企业、一笔投资</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {INVESTMENT_PHILOSOPHY.map((item, index) => (
+              <div key={item.title} className="rounded-xl border border-gray-100 bg-gray-50 p-5">
+                <div className="text-xs font-semibold text-blue-600">0{index + 1}</div>
+                <h3 className="mt-2 text-base font-bold text-gray-900">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-gray-600">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 价值观 */}
+        <section data-testid="core-values" className="mb-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-5">
+            <h2 className="text-xl font-bold text-gray-900">价值观</h2>
+            <p className="mt-1 text-xs text-gray-400">约束长期行为的四条原则</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {CORE_VALUES.map((item) => (
+              <div key={item.title} className="rounded-xl border border-gray-100 p-5">
+                <h3 className="text-base font-bold text-gray-900">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-gray-600">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <footer className="border-t border-gray-200 pt-5 text-xs leading-relaxed text-gray-400">
+          {DISCLAIMER}
+        </footer>
+      </div>
     </main>
   )
 }
