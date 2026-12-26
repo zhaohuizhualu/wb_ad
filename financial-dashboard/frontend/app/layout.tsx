@@ -35,9 +35,6 @@ export default function RootLayout({
               金融财务工作站
             </a>
             <div className="flex min-w-0 gap-4 overflow-x-auto whitespace-nowrap text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6">
-              <a href="/" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
-                工作台
-              </a>
               <a href="/portfolio" className="shrink-0 text-gray-600 hover:text-blue-600 hover:underline">
                 我的资产
               </a>

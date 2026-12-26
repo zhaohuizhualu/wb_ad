@@ -57,8 +57,7 @@ export default function Home() {
     <main className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-7xl px-6 py-8">
         <header className="mb-7">
-          <h1 className="text-2xl font-bold text-gray-900">金融财务工作站</h1>
-          <p className="mt-1 text-sm text-gray-500">公司财务数据 · 金融资讯 · 研究笔记</p>
+          <p className="text-sm text-gray-500">公司财务数据 · 金融资讯 · 研究笔记</p>
         </header>
 
         {loading && <div className="py-20 text-center text-gray-500">加载中...</div>}
