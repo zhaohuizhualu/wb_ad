@@ -20,6 +20,29 @@
   --gray-900: 17 24 39;
 
   color-scheme: light;
+
+  /* ---- 资本首页彩色系（蓝色主调）：浅色 ---- */
+  --capital-page-from: 239 246 255;    /* #eff6ff */
+  --capital-page-via: 224 242 254;     /* #e0f2fe */
+  --capital-page-to: 248 250 252;      /* #f8fafc */
+  --capital-hero-from: 30 64 175;      /* #1e40af */
+  --capital-hero-via: 37 99 235;       /* #2563eb */
+  --capital-hero-to: 14 165 233;       /* #0ea5e9 */
+  --capital-hero-glow: 147 197 253;    /* #93c5fd */
+  --capital-hero-text: 255 255 255;
+  --capital-card: 255 255 255;
+  --capital-card-border: 191 219 254;  /* #bfdbfe */
+  --capital-card-soft: 239 246 255;
+  --capital-accent: 37 99 235;
+  --capital-accent-soft: 219 234 254;
+  --capital-heading: 15 23 42;
+  --capital-body: 51 65 85;
+  --capital-muted: 100 116 139;
+  --capital-philosophy-1: 239 246 255;
+  --capital-philosophy-2: 240 249 255;
+  --capital-philosophy-3: 238 242 255;
+  --capital-value: 239 246 255;
+  --capital-footer-border: 191 219 254;
 }
 
 .dark {
@@ -81,6 +104,29 @@
   --dark-chart-tooltip-label: 241 245 249; /* #f1f5f9 */
   --dark-placeholder: 100 116 139;      /* #64748b */
   --dark-scrollbar-track: 15 23 42;     /* #0f172a */
+
+  /* ---- 资本首页彩色系（蓝色主调）：深色 ---- */
+  --capital-page-from: 11 18 38;
+  --capital-page-via: 15 23 42;
+  --capital-page-to: 15 23 42;
+  --capital-hero-from: 23 37 84;
+  --capital-hero-via: 29 78 216;
+  --capital-hero-to: 12 74 110;
+  --capital-hero-glow: 96 165 250;
+  --capital-hero-text: 255 255 255;
+  --capital-card: 30 41 59;
+  --capital-card-border: 43 76 126;
+  --capital-card-soft: 23 37 63;
+  --capital-accent: 147 197 253;
+  --capital-accent-soft: 27 51 88;
+  --capital-heading: 248 250 252;
+  --capital-body: 203 213 225;
+  --capital-muted: 148 163 184;
+  --capital-philosophy-1: 23 37 63;
+  --capital-philosophy-2: 20 44 68;
+  --capital-philosophy-3: 38 33 72;
+  --capital-value: 23 37 63;
+  --capital-footer-border: 43 76 126;
 }
 
 /* 页面基础：深色下设置整体背景与文字，兜住未显式设色的区域 */
@@ -168,3 +214,46 @@ html.dark body {
 .dark ::placeholder { color: rgb(var(--dark-placeholder)); }
 .dark ::-webkit-scrollbar { background: rgb(var(--dark-scrollbar-track)); }
 .dark ::-webkit-scrollbar-thumb { background: rgb(var(--dark-surface-raised)); border-radius: 6px; }
+
+/* ============================================================
+   有为无畏资本首页：蓝色系彩色视觉，色值全部走 capital 系列 token
+   同一组 token 在 :root / .dark 两个定义块中给出浅深两套值，
+   因此无需额外 .dark 覆盖规则即可自动适配深色模式。
+   ============================================================ */
+.capital-page {
+  background: linear-gradient(
+    160deg,
+    rgb(var(--capital-page-from)) 0%,
+    rgb(var(--capital-page-via)) 45%,
+    rgb(var(--capital-page-to)) 100%
+  );
+  color: rgb(var(--capital-body));
+}
+.capital-hero {
+  background: linear-gradient(
+    125deg,
+    rgb(var(--capital-hero-from)) 0%,
+    rgb(var(--capital-hero-via)) 55%,
+    rgb(var(--capital-hero-to)) 100%
+  );
+  color: rgb(var(--capital-hero-text));
+}
+.capital-glow { background: rgb(var(--capital-hero-glow) / 0.35); }
+.capital-card {
+  background: rgb(var(--capital-card));
+  border-color: rgb(var(--capital-card-border));
+}
+.capital-card-soft {
+  background: rgb(var(--capital-card-soft));
+  border-color: rgb(var(--capital-card-border));
+}
+.capital-heading { color: rgb(var(--capital-heading)); }
+.capital-body { color: rgb(var(--capital-body)); }
+.capital-muted { color: rgb(var(--capital-muted)); }
+.capital-accent { color: rgb(var(--capital-accent)); }
+.capital-accent-soft { background: rgb(var(--capital-accent-soft)); }
+.capital-philosophy-1 { background: rgb(var(--capital-philosophy-1)); }
+.capital-philosophy-2 { background: rgb(var(--capital-philosophy-2)); }
+.capital-philosophy-3 { background: rgb(var(--capital-philosophy-3)); }
+.capital-value { background: rgb(var(--capital-value)); }
+.capital-footer { border-color: rgb(var(--capital-footer-border)); }
