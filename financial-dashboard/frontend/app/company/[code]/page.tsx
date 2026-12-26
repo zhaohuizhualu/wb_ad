@@ -7,6 +7,7 @@ import AnnualGrowthChart from '@/components/company/AnnualGrowthChart'
 import AnnualMarginChart from '@/components/company/AnnualMarginChart'
 import DividendYieldChart from '@/components/company/DividendYieldChart'
 import DividendAmountChart from '@/components/company/DividendAmountChart'
+import MetricCenter from '@/components/company/MetricCenter'
 import AnnualMetricsTable from '@/components/company/AnnualMetricsTable'
 import AnnualRevenueChart from '@/components/company/AnnualRevenueChart'
 import BusinessUpdatesSection from '@/components/company/BusinessUpdatesSection'
@@ -28,6 +29,7 @@ import {
 } from '@/lib/dividend-view'
 import { formatCurrencyName } from '@/lib/format'
 import { useCompanyDetail } from '@/lib/hooks/useCompanyDetail'
+import { useCompanyMetrics } from '@/lib/hooks/useCompanyMetrics'
 import { useDividendYield } from '@/lib/hooks/useDividendYield'
 
 /**
@@ -56,12 +58,20 @@ export default function CompanyDetail({
     handleRefresh,
   } = useCompanyDetail(code)
 
-  // 股息率图表是附加信息：只有 A 股有数据源，且失败时静默不影响主流程。
-  // hook 必须在早退分支之前调用（React 规则），enabled 由 code 决定。
-  const dividendEnabled = isDividendSupported(code)
-  const { data: dividendData } = useDividendYield(code, dividendEnabled)
-  const dividendChart = prepareDividendChart(dividendData)
-  const dividendAmountChart = prepareDividendAmountChart(dividendData)
+  // 扩展指标按公司按需加载：股息类指标只有在该公司主动选中后才请求数据，
+  // 且失败/无数据只影响对应图表，不拖垮公司详情页主流程。
+  const metricConfig = useCompanyMetrics(code)
+  const { selected: selectedMetrics } = metricConfig
+  const dividendSelected =
+    selectedMetrics.includes('dividend_yield') || selectedMetrics.includes('dividend_amount')
+  const dividendEnabled = isDividendSupported(code) && dividendSelected
+  const { data: dividendData, loading: dividendLoading } = useDividendYield(code, dividendEnabled)
+  const dividendChart = selectedMetrics.includes('dividend_yield')
+    ? prepareDividendChart(dividendData)
+    : null
+  const dividendAmountChart = selectedMetrics.includes('dividend_amount')
+    ? prepareDividendAmountChart(dividendData)
+    : null
 
   // 早退顺序有语义：加载中 > 自动拉取中 > 出错 > 公司不存在 > 无数据。
   // 调整顺序会改变用户看到的提示，不是纯样式问题。
@@ -133,9 +143,36 @@ export default function CompanyDetail({
 
         <ValuationPanel code={code} netProfit={latest ? latest.net_profit : null} />
 
+        <MetricCenter
+          defaultCount={metricConfig.defaultMetrics.length}
+          optionalMetrics={metricConfig.optionalMetrics}
+          selected={selectedMetrics}
+          loading={metricConfig.loading}
+          saving={metricConfig.saving}
+          error={metricConfig.error}
+          onSelect={metricConfig.selectMetric}
+          onRemove={metricConfig.removeMetric}
+        />
+
         <AnnualRevenueChart metrics={metrics} currency={currency} />
         {dividendChart && <DividendYieldChart data={dividendChart} />}
+        {selectedMetrics.includes('dividend_yield') && !dividendChart && (
+          <div
+            data-testid="dividend-yield-empty"
+            className="mb-8 rounded-lg bg-white p-6 text-sm text-gray-500 shadow"
+          >
+            {dividendLoading ? '股息率数据加载中...' : '暂无可展示的股息率数据'}
+          </div>
+        )}
         {dividendAmountChart && <DividendAmountChart data={dividendAmountChart} />}
+        {selectedMetrics.includes('dividend_amount') && !dividendAmountChart && (
+          <div
+            data-testid="dividend-amount-empty"
+            className="mb-8 rounded-lg bg-white p-6 text-sm text-gray-500 shadow"
+          >
+            {dividendLoading ? '分红总额数据加载中...' : '暂无可展示的分红总额数据'}
+          </div>
+        )}
         <AnnualMarginChart metrics={metrics} />
         {hasAnyYoy(metrics) && <AnnualGrowthChart metrics={metrics} />}
         <AnnualMetricsTable metrics={metrics} currency={currency} />

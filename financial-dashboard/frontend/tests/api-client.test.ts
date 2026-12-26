@@ -21,6 +21,10 @@ const FUNCTION_NAMES = [
   'getBusinessUpdates',
   'refreshCompanyData',
   'stockSearch',
+  // metric catalog
+  'getMetricCatalog',
+  'getMetricSelection',
+  'updateMetricSelection',
   // portfolio
   'getPortfolio',
   'addPortfolioItem',
@@ -167,6 +171,23 @@ describe('URL 拼接', () => {
   it('可选 code 有值时正确拼接', async () => {
     await api.getDecisionLogs('NVDA.O')
     expect(calledUrl()).toBe('/api/decision-logs?code=NVDA.O')
+  })
+
+  it('指标配置接口按公司代码编码路径', async () => {
+    await api.getMetricSelection('600519.SH')
+    expect(calledUrl()).toBe('/api/companies/600519.SH/metric-selection')
+  })
+
+  it('PUT 指标选择带 selected 数组', async () => {
+    fetchMock.mockReturnValue(
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ selected: ['dividend_yield'] }) } as Response)
+    )
+    await api.updateMetricSelection('600519.SH', ['dividend_yield'])
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/companies/600519.SH/metric-selection')
+    expect(init.method).toBe('PUT')
+    expect(init.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(init.body)).toEqual({ selected: ['dividend_yield'] })
   })
 
   it('stockSearch 固定 limit=5', async () => {

@@ -264,3 +264,18 @@ class InvestmentNote(Base):
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now())
+
+
+class CompanyMetricSelection(Base):
+    """公司按需加载的扩展指标选择；每家公司的每条指标一行。"""
+
+    __tablename__ = "company_metric_selections"
+    __table_args__ = (
+        UniqueConstraint("code", "metric_key", name="uq_company_metric_selection"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String, nullable=False, index=True)
+    metric_key = Column(String, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
