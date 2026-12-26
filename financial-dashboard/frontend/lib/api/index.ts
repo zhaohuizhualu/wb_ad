@@ -15,6 +15,6 @@ export { getClosedStocks, addClosedStock, updateClosedStock, deleteClosedStock, 
 export { screenStocks } from './screener'
 export {
   getNewsSources, addNewsSource, updateNewsSource, deleteNewsSource,
-  getNewsItems, refreshNews, joinNewsItems, getBlogPosts,
+  getNewsItems, getNewsStatus, refreshNews, joinNewsItems, getBlogPosts,
 } from './news'
 export * from './types'

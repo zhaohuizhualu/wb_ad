@@ -1,6 +1,7 @@
 """金融资讯来源与条目持久化。"""
 from datetime import datetime
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.models import NewsItem, NewsSource
@@ -61,3 +62,9 @@ class NewsRepository:
     def mark_fetched(self, record: NewsSource) -> None:
         record.last_fetched_at = datetime.utcnow()
         self.db.commit()
+
+    def count_items(self) -> int:
+        return self.db.query(NewsItem).count()
+
+    def last_fetched_at(self):
+        return self.db.query(func.max(NewsSource.last_fetched_at)).scalar()

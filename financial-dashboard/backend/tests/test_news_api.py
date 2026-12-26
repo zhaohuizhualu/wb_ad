@@ -83,3 +83,29 @@ def test_disabled_source_is_skipped(client):
     with patch("app.services.news.fetch_for_source") as mocked:
         client.post(f"{BASE}/refresh")
     mocked.assert_not_called()
+
+
+def test_status_reports_search_disabled_on_fresh_db(client, monkeypatch):
+    monkeypatch.delenv("SERPER_API_KEY", raising=False)
+    status = client.get(f"{BASE}/status").json()
+    assert status == {
+        "search_enabled": False,
+        "item_count": 0,
+        "last_fetched_at": None,
+    }
+
+
+def test_status_reports_search_enabled_and_item_count(client, monkeypatch):
+    monkeypatch.setenv("SERPER_API_KEY", "test-key")
+    client.post(f"{BASE}/sources", json=_source(rss_url="https://feed.example/rss"))
+    rows = [
+        {"title": "头条 A", "url": "https://a.com/1", "published_at": "2026-12-26 09:00:00"},
+        {"title": "头条 B", "url": "https://b.com/2", "published_at": "2026-12-25 10:00:00"},
+    ]
+    with patch("app.services.news.fetch_for_source", return_value=rows):
+        client.post(f"{BASE}/refresh")
+
+    status = client.get(f"{BASE}/status").json()
+    assert status["search_enabled"] is True
+    assert status["item_count"] == 2
+    assert status["last_fetched_at"]

@@ -72,6 +72,14 @@ class NewsService:
     def list_items(self, source_id=None, kind=None, limit: int = 50) -> list[dict]:
         return [self._item_dict(i) for i in self.repo.list_items(source_id, kind, limit)]
 
+    def status(self) -> dict:
+        """资讯服务可观测状态：全网搜索是否可用、已入库条数、最近抓取时间。"""
+        return {
+            "search_enabled": bool(serper_api_key()),
+            "item_count": self.repo.count_items(),
+            "last_fetched_at": self.repo.last_fetched_at(),
+        }
+
     def refresh(self, source_id=None) -> dict:
         sources = (
             [self.repo.get_source(source_id)] if source_id is not None

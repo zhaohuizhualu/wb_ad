@@ -65,6 +65,11 @@ def refresh(source_id: Optional[int] = None, service: NewsService = Depends(get_
     return service.refresh(source_id)
 
 
+@router.get("/news/status")
+def status(service: NewsService = Depends(get_service)):
+    return service.status()
+
+
 @router.get("/blog-posts")
 def blog_posts(limit: int = Query(3, ge=1, le=20)):
     return list_latest_posts(limit=limit)
