@@ -73,6 +73,9 @@ const FUNCTION_NAMES = [
   'addInvestmentNote',
   'updateInvestmentNote',
   'deleteInvestmentNote',
+  // macro
+  'getBuffettIndicator',
+  'refreshBuffettIndicator',
 ]
 
 describe('桶文件导出完整性', () => {

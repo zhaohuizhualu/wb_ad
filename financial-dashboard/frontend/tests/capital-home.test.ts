@@ -21,12 +21,12 @@ describe('有为无畏资本首页内容契约', () => {
     expect(BRAND_TAGLINE).not.toContain('金融财务工作站')
   })
 
-  it('顶部第一行恰好包含五个板块入口且顺序与路径固定', () => {
+  it('顶部导航恰好包含六个板块入口，按个股分析→宏观分析→金融资讯→股票筛选→我的资产→我的博客排序', () => {
     expect(HOME_SECTIONS.map((s) => s.label)).toEqual([
-      '个股分析', '我的资产', '金融资讯', '股票筛选', '我的博客',
+      '个股分析', '宏观分析', '金融资讯', '股票筛选', '我的资产', '我的博客',
     ])
     expect(HOME_SECTIONS.map((s) => s.href)).toEqual([
-      '/companies', '/portfolio', '/news', '/screener', '/blog',
+      '/companies', '/macro', '/news', '/screener', '/portfolio', '/blog',
     ])
     for (const s of HOME_SECTIONS) {
       expect(s.desc.length).toBeGreaterThan(4)
@@ -36,6 +36,7 @@ describe('有为无畏资本首页内容契约', () => {
 
   it('findHomeSection 可按路径解析入口，未知路径返回 undefined', () => {
     expect(findHomeSection('/companies')?.label).toBe('个股分析')
+    expect(findHomeSection('/macro')?.label).toBe('宏观分析')
     expect(findHomeSection('/portfolio')?.label).toBe('我的资产')
     expect(findHomeSection('/unknown')).toBeUndefined()
   })
