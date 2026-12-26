@@ -53,6 +53,7 @@ EXPECTED_ROUTES = {
     "DELETE /api/news/sources/{source_id}",
     "GET /api/news/items",
     "POST /api/news/refresh",
+    "GET /api/news/status",
     "GET /api/blog-posts",
 }
 

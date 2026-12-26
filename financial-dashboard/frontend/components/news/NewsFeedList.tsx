@@ -8,11 +8,11 @@ const BADGE_CLASS: Record<string, string> = {
   人物: 'bg-purple-50 text-purple-700 border-purple-200',
 }
 
-export default function NewsFeedList({ items }: { items: NewsItem[] }) {
+export default function NewsFeedList({ items, emptyText }: { items: NewsItem[]; emptyText?: string }) {
   if (items.length === 0) {
     return (
       <div className="px-5 py-8 text-center text-sm text-gray-400">
-        暂无资讯，在「管理来源」中添加人物或播客频道后会自动汇总最新动态
+        {emptyText || '暂无资讯，在「管理来源」中添加人物或播客频道后会自动汇总最新动态'}
       </div>
     )
   }

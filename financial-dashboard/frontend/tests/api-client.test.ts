@@ -60,6 +60,7 @@ const FUNCTION_NAMES = [
   'updateNewsSource',
   'deleteNewsSource',
   'getNewsItems',
+  'getNewsStatus',
   'refreshNews',
   'joinNewsItems',
   'getBlogPosts',

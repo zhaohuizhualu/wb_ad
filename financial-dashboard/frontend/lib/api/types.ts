@@ -348,6 +348,13 @@ export interface NewsRefreshResult {
   sources: number
 }
 
+export interface NewsStatus {
+  /** 服务器是否已配置 SERPER_API_KEY（人物/关键词来源依赖全网搜索）。 */
+  search_enabled: boolean
+  item_count: number
+  last_fetched_at: string | null
+}
+
 export interface BlogPost {
   slug: string
   title: string
