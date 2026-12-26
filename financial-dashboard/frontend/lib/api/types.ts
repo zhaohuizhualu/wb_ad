@@ -355,6 +355,16 @@ export interface NewsStatus {
   last_fetched_at: string | null
 }
 
+export interface InvestmentNote {
+  id: number
+  code: string | null
+  name: string | null
+  title: string
+  content: string
+  created_at: string | null
+  updated_at: string | null
+}
+
 export interface BlogPost {
   slug: string
   title: string

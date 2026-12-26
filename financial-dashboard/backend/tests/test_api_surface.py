@@ -55,6 +55,10 @@ EXPECTED_ROUTES = {
     "POST /api/news/refresh",
     "GET /api/news/status",
     "GET /api/blog-posts",
+    "GET /api/investment-notes",
+    "POST /api/investment-notes",
+    "PUT /api/investment-notes/{note_id}",
+    "DELETE /api/investment-notes/{note_id}",
 }
 
 

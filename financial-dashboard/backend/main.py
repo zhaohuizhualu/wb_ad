@@ -6,7 +6,7 @@ from loguru import logger
 from app.core.database import ensure_schema
 from app.core.config import settings
 from app.domain.errors import DomainError
-from app.api import companies, metrics, business_updates, data_refresh, portfolio, closed_positions, screener, valuation, decision_logs, dividends, news
+from app.api import companies, metrics, business_updates, data_refresh, portfolio, closed_positions, screener, valuation, decision_logs, dividends, news, investment_notes
 from app.tasks.scheduler import start_scheduler
 
 ensure_schema()
@@ -42,6 +42,7 @@ app.include_router(valuation.router, prefix=settings.API_PREFIX)
 app.include_router(decision_logs.router, prefix=settings.API_PREFIX)
 app.include_router(dividends.router, prefix=settings.API_PREFIX)
 app.include_router(news.router, prefix=settings.API_PREFIX)
+app.include_router(investment_notes.router, prefix=settings.API_PREFIX)
 
 @app.on_event("startup")
 def startup_event():

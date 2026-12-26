@@ -64,6 +64,11 @@ const FUNCTION_NAMES = [
   'refreshNews',
   'joinNewsItems',
   'getBlogPosts',
+  // investment notes
+  'getInvestmentNotes',
+  'addInvestmentNote',
+  'updateInvestmentNote',
+  'deleteInvestmentNote',
 ]
 
 describe('桶文件导出完整性', () => {
