@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { addClosedOption, ClosedOption } from '@/lib/api'
+import { addClosedOption } from '@/lib/api'
+import { MARKET_OPTIONS } from '@/lib/portfolio-format'
 
-export default function ClosedOptionForm({ market, onAdded }: { market: string; onAdded: () => void }) {
+export default function ClosedOptionForm({ market, onAdded }: { market?: string; onAdded: () => void }) {
   const [show, setShow] = useState(false)
+  const [formMarket, setFormMarket] = useState(market || '美股')
   const [underlyingCode, setUnderlyingCode] = useState('')
   const [contractCode, setContractCode] = useState('')
   const [direction, setDirection] = useState('Sell Put')
@@ -29,7 +31,7 @@ export default function ClosedOptionForm({ market, onAdded }: { market: string; 
       await addClosedOption({
         underlying_code: underlyingCode.trim(),
         contract_code: contractCode.trim(),
-        market,
+        market: formMarket,
         direction: direction || undefined,
         strike_price: strikePrice ? parseFloat(strikePrice) : undefined,
         contracts: parseFloat(contracts),
@@ -67,6 +69,10 @@ export default function ClosedOptionForm({ market, onAdded }: { market: string; 
     <form onSubmit={handleSubmit} className="mb-3 rounded-lg border border-purple-200 bg-purple-50 p-4">
       {err && <div className="mb-2 text-xs text-red-600">{err}</div>}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <select value={formMarket} onChange={e => setFormMarket(e.target.value)} aria-label="所属市场"
+          className="rounded border border-gray-300 px-2 py-1 text-xs">
+          {MARKET_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
         <input value={underlyingCode} onChange={e => setUnderlyingCode(e.target.value)} placeholder="标的代码" required className="rounded border border-gray-300 px-2 py-1 text-xs" />
         <input value={contractCode} onChange={e => setContractCode(e.target.value)} placeholder="合约代码" required className="rounded border border-gray-300 px-2 py-1 text-xs" />
         <select value={direction} onChange={e => setDirection(e.target.value)} className="rounded border border-gray-300 px-2 py-1 text-xs">

@@ -58,6 +58,7 @@ export default function ClosedStockTable({ items, onDelete, onUpdate }: { items:
           <tr>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">代码</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">名称</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">市场</th>
             <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">买入日期</th>
             <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">卖出日期</th>
             <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">数量</th>
@@ -85,6 +86,9 @@ export default function ClosedStockTable({ items, onDelete, onUpdate }: { items:
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-700">
                   {isEditing ? <EditCell value={editData.name || ''} onChange={v => setEditData({...editData, name: v})} /> : item.name}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-700">
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{item.market}</span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-gray-500">
                   {isEditing ? <input type="date" value={editData.buy_date || ''} onChange={e => setEditData({...editData, buy_date: e.target.value})} className="rounded border border-gray-300 px-1 py-0.5 text-xs" /> : (item.buy_date || '-')}

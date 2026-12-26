@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { addClosedStock, ClosedStock } from '@/lib/api'
+import { addClosedStock } from '@/lib/api'
+import { MARKET_OPTIONS } from '@/lib/portfolio-format'
 
-export default function ClosedStockForm({ market, onAdded }: { market: string; onAdded: () => void }) {
+export default function ClosedStockForm({ market, onAdded }: { market?: string; onAdded: () => void }) {
   const [show, setShow] = useState(false)
+  const [formMarket, setFormMarket] = useState(market || MARKET_OPTIONS[0])
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [shares, setShares] = useState('')
@@ -26,7 +28,7 @@ export default function ClosedStockForm({ market, onAdded }: { market: string; o
       await addClosedStock({
         code: code.trim(),
         name: name.trim(),
-        market,
+        market: formMarket,
         shares: parseFloat(shares),
         buy_price: buyPrice ? parseFloat(buyPrice) : undefined,
         sell_price: sellPrice ? parseFloat(sellPrice) : undefined,
@@ -61,6 +63,10 @@ export default function ClosedStockForm({ market, onAdded }: { market: string; o
     <form onSubmit={handleSubmit} className="mb-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
       {err && <div className="mb-2 text-xs text-red-600">{err}</div>}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+        <select value={formMarket} onChange={e => setFormMarket(e.target.value)} aria-label="所属市场"
+          className="rounded border border-gray-300 px-2 py-1 text-xs">
+          {MARKET_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
         <input value={code} onChange={e => setCode(e.target.value)} placeholder="股票代码" required className="rounded border border-gray-300 px-2 py-1 text-xs" />
         <input value={name} onChange={e => setName(e.target.value)} placeholder="股票名称" required className="rounded border border-gray-300 px-2 py-1 text-xs" />
         <input type="number" value={shares} onChange={e => setShares(e.target.value)} placeholder="买入数量" required className="rounded border border-gray-300 px-2 py-1 text-xs" />

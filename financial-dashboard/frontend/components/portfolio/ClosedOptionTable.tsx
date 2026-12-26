@@ -60,6 +60,7 @@ export default function ClosedOptionTable({ items, onDelete, onUpdate }: { items
         <thead className="bg-gray-50 sticky top-0">
           <tr>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">标的代码</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">市场</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">合约代码</th>
             <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">方向</th>
             <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">行权价</th>
@@ -89,6 +90,9 @@ export default function ClosedOptionTable({ items, onDelete, onUpdate }: { items
               <tr key={item.id} className="hover:bg-gray-50">
                 <td className="whitespace-nowrap px-3 py-2 text-xs font-medium text-gray-900">
                   {isEditing ? <EditCell value={editData.underlying_code || ''} onChange={v => setEditData({...editData, underlying_code: v})} /> : item.underlying_code}
+                </td>
+                <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-700">
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{item.market}</span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-700">
                   {isEditing ? <EditCell value={editData.contract_code || ''} onChange={v => setEditData({...editData, contract_code: v})} /> : item.contract_code}

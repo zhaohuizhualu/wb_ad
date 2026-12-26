@@ -57,6 +57,9 @@ export default function DividendRow({
         <td className="whitespace-nowrap px-3 py-2 text-sm font-medium text-gray-900">
           {item.name} <span className="text-xs text-gray-400">{item.code}</span>
         </td>
+        <td className="whitespace-nowrap px-3 py-2 text-sm text-gray-700">
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{item.market}</span>
+        </td>
         <td className="px-3 py-2 text-right">
           <input type="number" value={shares} onChange={(e) => setShares(e.target.value)} step="1" min="0"
             className="w-24 rounded border border-gray-300 px-2 py-1 text-right text-sm focus:border-blue-500 focus:outline-none" />
@@ -96,6 +99,9 @@ export default function DividendRow({
     <tr className="hover:bg-gray-50">
       <td className="whitespace-nowrap px-3 py-2 text-sm font-medium text-gray-900">
         {item.name} <span className="text-xs text-gray-400">{item.code}</span>
+      </td>
+      <td className="whitespace-nowrap px-3 py-2 text-sm text-gray-700">
+        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{item.market}</span>
       </td>
       <td className="whitespace-nowrap px-3 py-2 text-right text-sm text-gray-700">{formatNumber(item.shares, 0)}</td>
       <td className="whitespace-nowrap px-3 py-2 text-right text-sm font-semibold text-red-700">{cs}{formatNumber(item.total)}</td>

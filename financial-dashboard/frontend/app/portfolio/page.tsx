@@ -24,27 +24,17 @@ import YtdComparePanel from '@/components/YtdComparePanel'
 import DecisionLogPanel from '@/components/DecisionLogPanel'
 import DividendPanel from '@/components/DividendPanel'
 import { getDividends, Dividend } from '@/lib/api'
-import {
-  MARKET_OPTIONS,
-  formatNumber,
-  getMarketCurrency,
-  profitColor,
-} from '@/lib/portfolio-format'
+import { MARKET_OPTIONS } from '@/lib/portfolio-format'
 import {
   calcClosedTotals,
   calcDividendTotals,
-  calcOptionSummary,
-  calcStockSummary,
-  groupByMarket,
 } from '@/lib/portfolio-calc'
 import ClosedSummary from '@/components/portfolio/ClosedSummary'
 import DividendSummary from '@/components/portfolio/DividendSummary'
 import HoldingsSummary from '@/components/portfolio/HoldingsSummary'
 import HoldingsTable from '@/components/portfolio/HoldingsTable'
-import ClosedStockForm from '@/components/portfolio/ClosedStockForm'
-import ClosedOptionForm from '@/components/portfolio/ClosedOptionForm'
-import ClosedStockTable from '@/components/portfolio/ClosedStockTable'
-import ClosedOptionTable from '@/components/portfolio/ClosedOptionTable'
+import ClosedStocksSection from '@/components/portfolio/ClosedStocksSection'
+import ClosedOptionsSection from '@/components/portfolio/ClosedOptionsSection'
 
 export default function PortfolioPage() {
   const [summary, setSummary] = useState<PortfolioSummary | null>(null)
@@ -205,9 +195,6 @@ export default function PortfolioPage() {
     }
   }
 
-  const closedStocksByMarket = groupByMarket(closedStocks, ['A股', '港股', '美股'])
-  const closedOptionsByMarket = groupByMarket(closedOptions, ['美股', '港股'])
-
   const closedTotals = calcClosedTotals(closedStocks, closedOptions, summary)
   const { cost: closedTotalCost, profit: closedTotalProfit, profitRate: closedTotalProfitRate } = closedTotals
 
@@ -234,8 +221,6 @@ export default function PortfolioPage() {
   const handleUpdateClosedOption = async (id: number, data: any) => {
     try { await updateClosedOption(id, data); await loadData() } catch (e: any) { setError('更新失败: ' + (e?.message || String(e))) }
   }
-
-  const marketOrder = ['A股', '港股', '美股']
 
   return (
     <main className="min-h-screen bg-gray-50">
@@ -395,55 +380,25 @@ export default function PortfolioPage() {
               <div className="mt-8 space-y-4">
                 <h2 className="text-lg font-bold text-gray-800 border-t pt-6">已清仓记录</h2>
 
-                {/* 已清仓股票 — 按市场分组，每个市场一个区块 */}
-                {marketOrder.map(market => {
-                  const csItems = closedStocksByMarket[market] || []
-                  if (csItems.length === 0) return null
-                  const s = calcStockSummary(csItems)
-                  return (
-                    <div key={`cs-${market}`} className="rounded-lg bg-white shadow">
-                      <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-                        <h3 className="text-base font-bold text-gray-900">{market} 已清仓股票</h3>
-                        <div className="flex gap-4 text-sm">
-                          <span className="text-gray-500">成本: <span className="font-semibold text-gray-900">{getMarketCurrency(market)}{formatNumber(s.cost, 2)}</span></span>
-                          <span className="text-gray-500">盈亏: <span className={`font-semibold ${profitColor(s.profitRate)}`}>{(s.profit >= 0 ? '+' : '-')}{getMarketCurrency(market)}{formatNumber(Math.abs(s.profit), 2)}</span></span>
-                          <span className={`font-semibold ${profitColor(s.profitRate)}`}>{s.profitRate !== null ? (s.profitRate >= 0 ? '+' : '') + formatNumber(s.profitRate, 2) + '%' : '-'}</span>
-                        </div>
-                      </div>
-                      <div className="p-3">
-                        <ClosedStockForm market={market} onAdded={loadData} />
-                        <div className="max-h-[400px] overflow-y-auto rounded border border-gray-100">
-                          <ClosedStockTable items={csItems} onDelete={handleDeleteClosedStock} onUpdate={handleUpdateClosedStock} />
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
+                {closedStocks.length > 0 && (
+                  <ClosedStocksSection
+                    items={closedStocks}
+                    summary={summary}
+                    onChanged={loadData}
+                    onDelete={handleDeleteClosedStock}
+                    onUpdate={handleUpdateClosedStock}
+                  />
+                )}
 
-                {/* 已清仓期权 — 按市场分组，仅美股和港股 */}
-                {marketOrder.filter(m => m !== 'A股').map(market => {
-                  const coItems = closedOptionsByMarket[market] || []
-                  if (coItems.length === 0) return null
-                  const s = calcOptionSummary(coItems)
-                  return (
-                    <div key={`co-${market}`} className="rounded-lg bg-white shadow">
-                      <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-                        <h3 className="text-base font-bold text-gray-900">{market} 已清仓期权</h3>
-                        <div className="flex gap-4 text-sm">
-                          <span className="text-gray-500">保证金: <span className="font-semibold text-gray-900">{getMarketCurrency(market)}{formatNumber(s.cost, 2)}</span></span>
-                          <span className="text-gray-500">盈亏: <span className={`font-semibold ${profitColor(s.profitRate)}`}>{(s.profit >= 0 ? '+' : '-')}{getMarketCurrency(market)}{formatNumber(Math.abs(s.profit), 2)}</span></span>
-                          <span className={`font-semibold ${profitColor(s.profitRate)}`}>{s.profitRate !== null ? (s.profitRate >= 0 ? '+' : '') + formatNumber(s.profitRate, 2) + '%' : '-'}</span>
-                        </div>
-                      </div>
-                      <div className="p-3">
-                        <ClosedOptionForm market={market} onAdded={loadData} />
-                        <div className="max-h-[400px] overflow-y-auto rounded border border-gray-100">
-                          <ClosedOptionTable items={coItems} onDelete={handleDeleteClosedOption} onUpdate={handleUpdateClosedOption} />
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
+                {closedOptions.length > 0 && (
+                  <ClosedOptionsSection
+                    items={closedOptions}
+                    summary={summary}
+                    onChanged={loadData}
+                    onDelete={handleDeleteClosedOption}
+                    onUpdate={handleUpdateClosedOption}
+                  />
+                )}
               </div>
             )}
           </div>
