@@ -13,4 +13,8 @@ export { getDecisionLogs, addDecisionLog, updateDecisionLog, deleteDecisionLog }
 export { getDividends, addDividend, updateDividend, deleteDividend } from './dividends'
 export { getClosedStocks, addClosedStock, updateClosedStock, deleteClosedStock, getClosedOptions, addClosedOption, updateClosedOption, deleteClosedOption } from './closed'
 export { screenStocks } from './screener'
+export {
+  getNewsSources, addNewsSource, updateNewsSource, deleteNewsSource,
+  getNewsItems, refreshNews, joinNewsItems, getBlogPosts,
+} from './news'
 export * from './types'

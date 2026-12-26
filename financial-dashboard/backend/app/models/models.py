@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, Integer, String, Float, DateTime, Text, UniqueConstraint
 from sqlalchemy.sql import func, text
 from app.core.database import Base
 
@@ -217,4 +217,35 @@ class KlineCache(Base):
 
     key = Column(String, primary_key=True)
     value = Column(Float)
+
+
+class NewsSource(Base):
+    """金融资讯监控来源：一个名字/关键词，或附加一个 RSS 地址。"""
+
+    __tablename__ = "news_sources"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)
+    kind = Column(String, nullable=False, server_default="人物")
+    rss_url = Column(String)
+    enabled = Column(Boolean, nullable=False, server_default=text("1"))
+    last_fetched_at = Column(DateTime)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class NewsItem(Base):
+    """来自某个来源的一条资讯，按 dedupe_key 全局去重。"""
+
+    __tablename__ = "news_items"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    source_id = Column(Integer, index=True, nullable=False)
+    title = Column(String, nullable=False)
+    url = Column(String)
+    summary = Column(Text)
+    published_at = Column(String)
+    dedupe_key = Column(String, unique=True, index=True, nullable=False)
+    fetched_at = Column(DateTime, server_default=func.now())
 

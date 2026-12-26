@@ -317,3 +317,40 @@ export interface DividendYieldResponse {
   supported: boolean
   series: DividendYearPoint[]
 }
+
+// ---------- 金融资讯 Types ----------
+
+export interface NewsSource {
+  id: number
+  name: string
+  kind: string
+  rss_url: string | null
+  enabled: boolean
+  last_fetched_at: string | null
+  created_at: string | null
+}
+
+export interface NewsItem {
+  id: number
+  source_id: number
+  title: string
+  url: string | null
+  summary: string | null
+  published_at: string | null
+  fetched_at: string | null
+  /** 前端由来源表关联补全，便于按类型筛选与展示来源名。 */
+  source_name?: string
+  source_kind?: string
+}
+
+export interface NewsRefreshResult {
+  inserted: number
+  sources: number
+}
+
+export interface BlogPost {
+  slug: string
+  title: string
+  date: string
+  url: string
+}

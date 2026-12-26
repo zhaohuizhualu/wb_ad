@@ -54,6 +54,15 @@ const FUNCTION_NAMES = [
   'deleteClosedOption',
   // screener
   'screenStocks',
+  // news
+  'getNewsSources',
+  'addNewsSource',
+  'updateNewsSource',
+  'deleteNewsSource',
+  'getNewsItems',
+  'refreshNews',
+  'joinNewsItems',
+  'getBlogPosts',
 ]
 
 describe('桶文件导出完整性', () => {
