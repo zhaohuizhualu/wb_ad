@@ -9,11 +9,13 @@ import threading
 import pytz
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from loguru import logger
 
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.services.company_data import sync_target_companies
+from app.services.news import NewsService
 from app.services.valuation import ValuationService
 
 scheduler = BackgroundScheduler(timezone=pytz.timezone(settings.TZ))
@@ -38,6 +40,18 @@ def warm_ytd_cache() -> None:
     threading.Thread(target=_warm, daemon=True).start()
 
 
+def _refresh_news() -> None:
+    """周期抓取金融资讯；失败只记日志，不影响其他定时任务。"""
+    db = SessionLocal()
+    try:
+        result = NewsService(db).refresh()
+        logger.info("金融资讯刷新完成：新增 {} 条，来源 {} 个", result["inserted"], result["sources"])
+    except Exception as e:
+        logger.warning("金融资讯刷新失败: {}", e)
+    finally:
+        db.close()
+
+
 def start_scheduler() -> None:
     scheduler.add_job(
         sync_target_companies,
@@ -50,6 +64,13 @@ def start_scheduler() -> None:
         warm_ytd_cache,
         CronTrigger(hour=16, minute=10),
         id="daily_ytd_warmup",
+        replace_existing=True,
+    )
+    # 金融资讯：每 2 小时刷新一次订阅源与关键词搜索
+    scheduler.add_job(
+        _refresh_news,
+        IntervalTrigger(hours=2),
+        id="news_refresh",
         replace_existing=True,
     )
     scheduler.start()
