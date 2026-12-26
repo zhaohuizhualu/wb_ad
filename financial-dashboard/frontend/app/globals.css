@@ -43,6 +43,9 @@
   --capital-philosophy-3: 238 242 255;
   --capital-value: 239 246 255;
   --capital-footer-border: 191 219 254;
+
+  /* ---- 全站风景背景遮罩：浅色下淡蓝半透明，保证文字可读 ---- */
+  --site-overlay: 239 246 255 / 0.50;
 }
 
 .dark {
@@ -127,6 +130,25 @@
   --capital-philosophy-3: 38 33 72;
   --capital-value: 23 37 63;
   --capital-footer-border: 43 76 126;
+
+  /* ---- 全站风景背景遮罩：深色下深蓝半透明 ---- */
+  --site-overlay: 11 18 38 / 0.72;
+}
+
+/* 全站固定自然风景背景：蓝色遮罩 + 高清湖泊群山图 */
+body {
+  background-image:
+    linear-gradient(rgb(var(--site-overlay)), rgb(var(--site-overlay))),
+    url('/backgrounds/landscape.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* 页面根容器透明化，让 body 风景背景透出；内部卡片仍保持实色底 */
+.site-page {
+  background-color: transparent;
 }
 
 /* 页面基础：深色下设置整体背景与文字，兜住未显式设色的区域 */
@@ -223,9 +245,9 @@ html.dark body {
 .capital-page {
   background: linear-gradient(
     160deg,
-    rgb(var(--capital-page-from)) 0%,
-    rgb(var(--capital-page-via)) 45%,
-    rgb(var(--capital-page-to)) 100%
+    rgb(var(--capital-page-from) / 0.35) 0%,
+    rgb(var(--capital-page-via) / 0.25) 45%,
+    rgb(var(--capital-page-to) / 0.18) 100%
   );
   color: rgb(var(--capital-body));
 }

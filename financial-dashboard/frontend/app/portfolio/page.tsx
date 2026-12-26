@@ -267,7 +267,7 @@ export default function PortfolioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="site-page min-h-screen">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         {/* 导航栏 */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6">

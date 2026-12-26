@@ -115,7 +115,7 @@ export default function NewsPage() {
   const narrowed = items.length > 0 && visible.length < items.length
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="site-page min-h-screen">
       <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
         <header className="flex items-center justify-between">
           <div>
