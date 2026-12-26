@@ -1,9 +1,9 @@
 /**
  * 有为无畏资本 · 官网首页内容契约。
  *
- * 品牌名、顶部五大板块入口与主体三块（公司介绍 / 投资哲学 / 价值观）
+ * 品牌名、顶部六大板块入口与主体三块（公司介绍 / 投资哲学 / 价值观）
  * 集中于此，作为全局导航、首页渲染与测试的共同真相源。
- * 新增板块只需在此登记，导航与首页第一行同步生效。
+ * 新增板块只需在此登记，导航与首页入口同步生效。
  */
 
 export const BRAND_NAME = '有为无畏资本'
@@ -16,12 +16,13 @@ export interface HomeSection {
   desc: string
 }
 
-/** 首页顶部第一行与全局导航共享的五个板块入口。 */
+/** 全局导航共享的六个板块入口，顺序固定。 */
 export const HOME_SECTIONS: HomeSection[] = [
   { key: 'companies', label: '个股分析', href: '/companies', desc: '逐家公司财务数据、指标与估值' },
-  { key: 'portfolio', label: '我的资产', href: '/portfolio', desc: '持仓、清仓、股息与市场分布' },
+  { key: 'macro', label: '宏观分析', href: '/macro', desc: '美国、中国与全球巴菲特指数历史' },
   { key: 'news', label: '金融资讯', href: '/news', desc: '监控人物、播客与财经来源动态' },
   { key: 'screener', label: '股票筛选', href: '/screener', desc: '按财务与股息条件筛选标的' },
+  { key: 'portfolio', label: '我的资产', href: '/portfolio', desc: '持仓、清仓、股息与市场分布' },
   { key: 'blog', label: '我的博客', href: '/blog', desc: '研究笔记、复盘与长期思考' },
 ]
 

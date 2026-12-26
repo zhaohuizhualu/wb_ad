@@ -279,3 +279,20 @@ class CompanyMetricSelection(Base):
     code = Column(String, nullable=False, index=True)
     metric_key = Column(String, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
+
+
+class MacroMarketCap(Base):
+    """宏观市场年度市值与 GDP 快照（现价美元，世界银行口径）。"""
+
+    __tablename__ = "macro_market_cap"
+    __table_args__ = (
+        UniqueConstraint("market", "year", name="uq_macro_market_cap"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id = Column(Integer, primary_key=True)
+    market = Column(String, nullable=False, index=True)
+    year = Column(Integer, nullable=False)
+    market_cap = Column(Float, nullable=False)
+    gdp = Column(Float, nullable=False)
+    fetched_at = Column(DateTime, server_default=func.now())

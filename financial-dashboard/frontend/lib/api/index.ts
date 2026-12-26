@@ -21,4 +21,6 @@ export {
 export {
   getInvestmentNotes, addInvestmentNote, updateInvestmentNote, deleteInvestmentNote,
 } from './investmentNotes'
+export { getBuffettIndicator, refreshBuffettIndicator } from './macro'
+export type { BuffettPoint, BuffettMarket, BuffettResponse } from './macro'
 export * from './types'

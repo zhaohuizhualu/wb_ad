@@ -1,6 +1,6 @@
 import { BRAND_NAME, HOME_SECTIONS } from '@/lib/capital-home'
 
-/** 全站顶部导航：品牌独占最左侧，五大板块入口整体靠右，手机端导航可横向滚动。 */
+/** 全站顶部导航：品牌独占最左侧，六大板块入口整体靠右，手机端导航可横向滚动。 */
 export default function TopNav() {
   return (
     <nav className="border-b border-gray-200 bg-white">

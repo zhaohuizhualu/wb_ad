@@ -17,7 +17,7 @@ describe('全局导航与品牌', () => {
     expect(screen.queryByText('工作台')).not.toBeInTheDocument()
   })
 
-  it('顶部导航包含五个板块入口，与首页入口同源', () => {
+  it('顶部导航包含六个板块入口，与首页入口同源', () => {
     render(<TopNav />)
     const nav = screen.getByRole('navigation')
     const links = within(nav).getAllByRole('link')
@@ -29,7 +29,7 @@ describe('全局导航与品牌', () => {
     }
   })
 
-  it('品牌独占最左侧，五个导航项整体靠右对齐', () => {
+  it('品牌独占最左侧，六个导航项整体靠右对齐', () => {
     render(<TopNav />)
     const nav = screen.getByRole('navigation')
     const row = nav.firstElementChild as HTMLElement
