@@ -39,7 +39,7 @@ export function AutoFetchingState({
   code: string
 }) {
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
         <BackLink />
         <div className="flex flex-col items-center justify-center rounded-lg bg-white p-16 shadow">
@@ -56,7 +56,7 @@ export function AutoFetchingState({
 
 export function ErrorState({ message }: { message: string }) {
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
         <BackLink />
         <div className="rounded-lg bg-white p-10 text-center text-red-500 shadow">
@@ -69,7 +69,7 @@ export function ErrorState({ message }: { message: string }) {
 
 export function NotFoundState({ code }: { code: string }) {
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
         <BackLink />
         <div className="rounded-lg bg-white p-10 text-center text-gray-500 shadow">
@@ -91,7 +91,7 @@ export function EmptyMetricsState({
   onRefresh: () => void
 }) {
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
         <BackLink />
         <div className="flex flex-col items-center justify-center rounded-lg bg-white p-16 shadow">

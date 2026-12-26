@@ -49,5 +49,8 @@ describe('全站自然风景背景', () => {
       expect(main, file).toMatch(/site-page|capital-page/)
       expect(main, file).not.toMatch(/\bbg-gray-50\b/)
     }
+    // 公司页状态占位（加载/错误/空数据）同样不能有不透明整屏底
+    const stateFile = resolve(process.cwd(), 'components/company/CompanyPageState.tsx')
+    expect(readFileSync(stateFile, 'utf8')).not.toMatch(/min-h-screen bg-gray-50/)
   })
 })
