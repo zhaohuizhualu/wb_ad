@@ -8,10 +8,14 @@ import {
   Dividend,
   PortfolioSummary,
 } from '@/lib/api'
-import { formatNumber, getMarketCurrency, getMarketRate } from '@/lib/portfolio-format'
+import { MARKET_OPTIONS, formatNumber, getMarketCurrency } from '@/lib/portfolio-format'
+import {
+  MARKET_FILTER_ALL,
+  calcDividendSectionTotals,
+  filterByMarket,
+  sortByCnyAmount,
+} from '@/lib/portfolio-calc'
 import DividendRow from '@/components/dividends/DividendRow'
-
-const MARKET_ORDER = ['A股', '港股', '美股']
 
 /**
  * 股息收入面板。
@@ -31,6 +35,7 @@ export default function DividendPanel({
   onChanged: () => Promise<void>
 }) {
   const [showForm, setShowForm] = useState(false)
+  const [marketFilter, setMarketFilter] = useState<string>(MARKET_FILTER_ALL)
   const [formMarket, setFormMarket] = useState('A股')
   const [formCode, setFormCode] = useState('')
   const [formName, setFormName] = useState('')
@@ -84,12 +89,8 @@ export default function DividendPanel({
     await onChanged()
   }
 
-  // 分市场统计（各自币种）
-  const byMarket: Record<string, Dividend[]> = {}
-  items.forEach((d) => {
-    if (!byMarket[d.market]) byMarket[d.market] = []
-    byMarket[d.market].push(d)
-  })
+  const visible = sortByCnyAmount(filterByMarket(items, marketFilter), summary, (d) => d.total)
+  const totals = calcDividendSectionTotals(items, summary, marketFilter)
 
   const inputCls = 'w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none'
 
@@ -117,7 +118,7 @@ export default function DividendPanel({
             <div>
               <label className="mb-1 block text-sm font-medium text-gray-700">市场</label>
               <select value={formMarket} onChange={(e) => setFormMarket(e.target.value)} className={inputCls}>
-                {MARKET_ORDER.map((m) => <option key={m} value={m}>{m}</option>)}
+                {MARKET_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
             <div>
@@ -167,7 +168,7 @@ export default function DividendPanel({
         </form>
       )}
 
-      {/* 分市场明细 */}
+      {/* 合并后的单一股息明细 */}
       {loading ? (
         <div className="rounded-lg bg-white p-6 text-sm text-gray-400 shadow">加载中...</div>
       ) : items.length === 0 ? (
@@ -177,45 +178,52 @@ export default function DividendPanel({
           </p>
         </div>
       ) : (
-        MARKET_ORDER.map((market) => {
-          const list = byMarket[market] || []
-          if (list.length === 0) return null
-          const cs = getMarketCurrency(market)
-          const marketTotal = list.reduce((s, d) => s + (d.total || 0), 0)
-          const marketTotalCny = marketTotal * getMarketRate(market, summary)
-          return (
-            <div key={market} className="mb-4 rounded-lg bg-white shadow">
-              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
-                <h3 className="text-base font-bold text-gray-900">{market} 股息</h3>
-                <div className="flex items-center gap-4 text-sm">
-                  <span className="text-gray-500">
-                    合计: <span className="font-semibold text-red-700">{cs}{formatNumber(marketTotal)}</span>
-                    {market !== 'A股' && (
-                      <span className="ml-2 text-xs text-gray-400">≈ ¥{formatNumber(marketTotalCny)}</span>
-                    )}
-                  </span>
-                  <span className="text-gray-400">{list.length} 条</span>
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      {['标的', '数量', '到账金额（税后）', '每股股息（税后）', '发放日期', '备注', '操作'].map((h) => (
-                        <th key={h} className={`px-3 py-2 text-xs font-medium uppercase tracking-wider text-gray-500 ${h === '标的' || h === '备注' || h === '发放日期' || h === '操作' ? 'text-left' : 'text-right'}`}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {list.map((d) => (
-                      <DividendRow key={d.id} item={d} onDelete={handleDelete} onUpdate={handleUpdate} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+        <div className="rounded-lg bg-white shadow">
+          {/* 顶部第一行：市场筛选 */}
+          <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-5 py-3">
+            <label htmlFor="dividend-market-filter" className="text-sm text-gray-500">市场</label>
+            <select
+              id="dividend-market-filter"
+              value={marketFilter}
+              onChange={(e) => setMarketFilter(e.target.value)}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value={MARKET_FILTER_ALL}>全部市场</option>
+              {MARKET_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <span className="text-xs text-gray-400">共 {visible.length} 项</span>
+          </div>
+
+          {/* 顶部第二行：随筛选联动的合计 */}
+          <div data-testid="dividend-totals" className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3 text-sm">
+            <div className="flex flex-wrap gap-4">
+              <span className="text-gray-500">
+                合计: <span className="font-semibold text-red-700">{totals.currency}{formatNumber(totals.total)}</span>
+              </span>
+              <span className="text-gray-400">{totals.count} 条</span>
             </div>
-          )
-        })
+            <span className="text-xs text-gray-400">
+              {totals.convertedToCny ? '全部市场 · 按当日汇率折合人民币' : `${marketFilter} · 原币 ${totals.currency}`}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50">
+                <tr>
+                  {['标的', '市场', '数量', '到账金额（税后）', '每股股息（税后）', '发放日期', '备注', '操作'].map((h) => (
+                    <th key={h} className={`px-3 py-2 text-xs font-medium uppercase tracking-wider text-gray-500 ${h === '标的' || h === '市场' || h === '备注' || h === '发放日期' || h === '操作' ? 'text-left' : 'text-right'}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {visible.map((d) => (
+                  <DividendRow key={d.id} item={d} onDelete={handleDelete} onUpdate={handleUpdate} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   )

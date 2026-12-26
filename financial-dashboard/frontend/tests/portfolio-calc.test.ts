@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   MARKET_FILTER_ALL,
+  calcClosedOptionSectionTotals,
+  calcClosedStockSectionTotals,
   calcClosedTotals,
+  calcDividendSectionTotals,
   calcDividendTotals,
   calcHoldingsTotals,
   calcOptionSummary,
   calcStockSummary,
+  filterByMarket,
   filterHoldingsByMarket,
   groupAndSortByMarketValue,
   groupByMarket,
+  sortByCnyAmount,
   sortHoldingsByCnyMarketValue,
 } from '../lib/portfolio-calc'
 import type {
@@ -285,5 +290,86 @@ describe('持仓合并板块：筛选 / 排序 / 汇总', () => {
     expect(result.cost).toBe(1600)
     expect(result.profit).toBe(150)
     expect(result.profitRate).toBeCloseTo(150 / 800 * 100, 2)
+  })
+})
+
+describe('清仓 / 期权 / 股息合并板块：筛选 / 排序 / 汇总', () => {
+  const closedStocks = [
+    stock({ id: 1, market: 'A股', buy_total: 1000, profit: 100, sell_total: 1100 }),
+    stock({ id: 2, market: '港股', buy_total: 1000, profit: 200, sell_total: 1200 }),
+    stock({ id: 3, market: '美股', buy_total: 100, profit: 20, sell_total: 120 }),
+  ]
+  const closedOptions = [
+    option({ id: 1, market: '港股', margin: 1000, net_premium: 100, close_total: 1100 }),
+    option({ id: 2, market: '美股', margin: 100, net_premium: 20, close_total: 120 }),
+  ]
+  const dividendRows = [
+    dividend({ id: 1, market: 'A股', total: 1000, pay_date: '2026-06-01' }),
+    dividend({ id: 2, market: '港股', total: 100, pay_date: '2026-06-01' }),
+    dividend({ id: 3, market: '美股', total: 10, pay_date: '2026-03-01' }),
+  ]
+
+  it('通用市场筛选：默认全部，指定市场只留该市场且不改入参', () => {
+    expect(filterByMarket(closedStocks, MARKET_FILTER_ALL)).toHaveLength(3)
+    expect(filterByMarket(closedStocks, '港股').map((i) => i.id)).toEqual([2])
+    expect(filterByMarket(closedStocks, '未知市场')).toEqual([])
+    expect(closedStocks.map((i) => i.id)).toEqual([1, 2, 3])
+  })
+
+  it('按人民币金额跨市场降序，缺失排最后且不改入参', () => {
+    const mixed = [
+      stock({ id: 1, market: 'A股', sell_total: 500 }),
+      stock({ id: 2, market: '美股', sell_total: 100 }), // 100 USD = 720 CNY
+      stock({ id: 3, market: '港股', sell_total: 1000 }), // 1000 HKD = 900 CNY
+      stock({ id: 4, market: 'A股', sell_total: null }),
+    ]
+    expect(sortByCnyAmount(mixed, summary, (i) => i.sell_total).map((i) => i.id)).toEqual([3, 2, 1, 4])
+    expect(mixed[0].id).toBe(1)
+  })
+
+  it('已清仓股票：选定市场保持原币，默认全部折人民币', () => {
+    const hk = calcClosedStockSectionTotals(closedStocks, summary, '港股')
+    expect(hk.cost).toBe(1000) // 1000 HKD，不是 900 CNY
+    expect(hk.profit).toBe(200)
+    expect(hk.profitRate).toBe(20)
+    expect(hk.currency).toBe('HK$')
+    expect(hk.convertedToCny).toBe(false)
+
+    const all = calcClosedStockSectionTotals(closedStocks, summary, MARKET_FILTER_ALL)
+    // 1000 + 1000*0.9 + 100*7.2 = 2620
+    expect(all.cost).toBe(2620)
+    // 100 + 200*0.9 + 20*7.2 = 424
+    expect(all.profit).toBe(424)
+    expect(all.profitRate).toBeCloseTo(424 / 2620 * 100, 2)
+    expect(all.currency).toBe('¥')
+    expect(all.convertedToCny).toBe(true)
+  })
+
+  it('已清仓期权：选定市场用原币保证金/净权利金，默认全部折人民币', () => {
+    const us = calcClosedOptionSectionTotals(closedOptions, summary, '美股')
+    expect(us.cost).toBe(100)
+    expect(us.profit).toBe(20)
+    expect(us.profitRate).toBe(20)
+    expect(us.currency).toBe('US$')
+    expect(us.convertedToCny).toBe(false)
+
+    const all = calcClosedOptionSectionTotals(closedOptions, summary, MARKET_FILTER_ALL)
+    expect(all.cost).toBe(1620) // 1000*0.9 + 100*7.2
+    expect(all.profit).toBe(234) // 100*0.9 + 20*7.2
+    expect(all.currency).toBe('¥')
+    expect(all.convertedToCny).toBe(true)
+  })
+
+  it('股息明细：选定市场原币合计，默认全部折人民币，均返回条数', () => {
+    const hk = calcDividendSectionTotals(dividendRows, summary, '港股')
+    expect(hk).toEqual({ total: 100, count: 1, currency: 'HK$', convertedToCny: false })
+
+    const all = calcDividendSectionTotals(dividendRows, summary, MARKET_FILTER_ALL)
+    expect(all).toEqual({ total: 1162, count: 3, currency: '¥', convertedToCny: true }) // 1000 + 90 + 72
+  })
+
+  it('成本 / 保证金为 0 时收益率为 null，空汇总不产生 Infinity', () => {
+    expect(calcClosedStockSectionTotals([], summary, MARKET_FILTER_ALL).profitRate).toBeNull()
+    expect(calcClosedOptionSectionTotals([option({ margin: 0, net_premium: 10 })], summary, '美股').profitRate).toBeNull()
   })
 })

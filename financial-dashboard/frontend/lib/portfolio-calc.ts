@@ -52,13 +52,55 @@ export function groupAndSortByMarketValue(
   return grouped
 }
 
+/** 通用市场筛选：默认项返回全部，否则只保留对应市场（不修改入参）。 */
+export function filterByMarket<T extends { market: string }>(
+  items: T[],
+  marketFilter: string
+): T[] {
+  if (!marketFilter || marketFilter === MARKET_FILTER_ALL) return [...items]
+  return items.filter((item) => item.market === marketFilter)
+}
+
 /** 市场筛选：默认项返回全部，否则只保留对应市场的持仓（不修改入参）。 */
 export function filterHoldingsByMarket(
   items: PortfolioItem[],
   marketFilter: string
 ): PortfolioItem[] {
-  if (!marketFilter || marketFilter === MARKET_FILTER_ALL) return [...items]
-  return items.filter((item) => item.market === marketFilter)
+  return filterByMarket(items, marketFilter)
+}
+
+/**
+ * 市场作用域：选定具体市场时保持原币（汇率视为 1），
+ * 默认「全部」时按当日汇率折合人民币。供各明细板块的筛选联动汇总共用。
+ */
+function marketScope<T extends { market: string }>(
+  items: T[],
+  summary: PortfolioSummary | null,
+  marketFilter: string
+) {
+  const singleMarket = !marketFilter || marketFilter === MARKET_FILTER_ALL ? null : marketFilter
+  const scoped = singleMarket ? items.filter((i) => i.market === singleMarket) : items
+  const rateOf = (item: T) => (singleMarket ? 1 : getMarketRate(item.market, summary))
+  return {
+    singleMarket,
+    scoped,
+    rateOf,
+    currency: singleMarket ? getMarketCurrency(singleMarket) : '¥',
+    convertedToCny: singleMarket === null,
+  }
+}
+
+/** 跨市场按「人民币金额」降序；金额缺失排最后（不修改入参）。 */
+export function sortByCnyAmount<T extends { market: string }>(
+  items: T[],
+  summary: PortfolioSummary | null,
+  amountOf: (item: T) => number | null
+): T[] {
+  const cny = (item: T) => {
+    const amount = amountOf(item)
+    return amount === null || amount === undefined ? -Infinity : amount * getMarketRate(item.market, summary)
+  }
+  return [...items].sort((a, b) => cny(b) - cny(a))
 }
 
 /** 合并后的持仓排序：跨市场按「人民币市值」降序；市值缺失排最后（不修改入参）。 */
@@ -97,9 +139,7 @@ export function calcHoldingsTotals(
   summary: PortfolioSummary | null,
   marketFilter: string
 ): HoldingsTotals {
-  const singleMarket = !marketFilter || marketFilter === MARKET_FILTER_ALL ? null : marketFilter
-  const scoped = singleMarket ? items.filter((i) => i.market === singleMarket) : items
-  const rateOf = (item: PortfolioItem) => (singleMarket ? 1 : getMarketRate(item.market, summary))
+  const { singleMarket, scoped, rateOf, currency, convertedToCny } = marketScope(items, summary, marketFilter)
 
   let marketValue = 0
   let cost = 0
@@ -123,8 +163,8 @@ export function calcHoldingsTotals(
     cost: round2(cost),
     profit: round2(profit),
     profitRate: profitRate !== null ? round2(profitRate) : null,
-    currency: singleMarket ? getMarketCurrency(singleMarket) : '¥',
-    convertedToCny: singleMarket === null,
+    currency,
+    convertedToCny,
   }
 }
 
@@ -203,4 +243,75 @@ export function calcDividendTotals(
       ? (yearCny / summary.grand_total) * 100
       : null
   return { totalCny, yearCny, yield: yieldPct }
+}
+
+export interface ScopedTotals {
+  cost: number
+  profit: number
+  profitRate: number | null
+  currency: string
+  /** true 表示跨市场按当日汇率折算成人民币后的汇总 */
+  convertedToCny: boolean
+}
+
+/** 成本/盈亏型明细板块的筛选联动汇总（清仓股票用 buy_total/profit，期权用 margin/net_premium）。 */
+function calcScopedCostProfit<T extends { market: string }>(
+  items: T[],
+  summary: PortfolioSummary | null,
+  marketFilter: string,
+  costOf: (item: T) => number | null,
+  profitOf: (item: T) => number | null
+): ScopedTotals {
+  const { scoped, rateOf, currency, convertedToCny } = marketScope(items, summary, marketFilter)
+  let cost = 0
+  let profit = 0
+  for (const item of scoped) {
+    const rate = rateOf(item)
+    cost += (costOf(item) ?? 0) * rate
+    profit += (profitOf(item) ?? 0) * rate
+  }
+  const profitRate = cost > 0 ? (profit / cost) * 100 : null
+  return {
+    cost: round2(cost),
+    profit: round2(profit),
+    profitRate: profitRate !== null ? round2(profitRate) : null,
+    currency,
+    convertedToCny,
+  }
+}
+
+/** 已清仓股票板块汇总行：选定市场用原币，全部市场折人民币。 */
+export function calcClosedStockSectionTotals(
+  stocks: ClosedStock[],
+  summary: PortfolioSummary | null,
+  marketFilter: string
+): ScopedTotals {
+  return calcScopedCostProfit(stocks, summary, marketFilter, (i) => i.buy_total, (i) => i.profit)
+}
+
+/** 已清仓期权板块汇总行：选定市场用原币，全部市场折人民币。 */
+export function calcClosedOptionSectionTotals(
+  options: ClosedOption[],
+  summary: PortfolioSummary | null,
+  marketFilter: string
+): ScopedTotals {
+  return calcScopedCostProfit(options, summary, marketFilter, (i) => i.margin, (i) => i.net_premium)
+}
+
+export interface DividendSectionTotals {
+  total: number
+  count: number
+  currency: string
+  convertedToCny: boolean
+}
+
+/** 股息明细板块汇总行：选定市场用原币，全部市场折人民币，附记录条数。 */
+export function calcDividendSectionTotals(
+  dividends: Dividend[],
+  summary: PortfolioSummary | null,
+  marketFilter: string
+): DividendSectionTotals {
+  const { scoped, rateOf, currency, convertedToCny } = marketScope(dividends, summary, marketFilter)
+  const total = scoped.reduce((s, d) => s + (d.total || 0) * rateOf(d), 0)
+  return { total: round2(total), count: scoped.length, currency, convertedToCny }
 }
