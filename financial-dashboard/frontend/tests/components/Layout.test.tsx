@@ -28,4 +28,17 @@ describe('全局导航与品牌', () => {
       expect(within(nav).getByRole('link', { name: s.label })).toHaveAttribute('href', s.href)
     }
   })
+
+  it('品牌独占最左侧，五个导航项整体靠右对齐', () => {
+    render(<TopNav />)
+    const nav = screen.getByRole('navigation')
+    const row = nav.firstElementChild as HTMLElement
+    expect(row).toHaveClass('justify-between')
+    const brand = within(nav).getByRole('link', { name: '有为无畏资本' })
+    expect(row.firstElementChild).toBe(brand)
+    const navGroup = row.children[1] as HTMLElement
+    expect(Array.from(navGroup.querySelectorAll('a')).map((a) => a.textContent)).toEqual(
+      HOME_SECTIONS.map((s) => s.label),
+    )
+  })
 })

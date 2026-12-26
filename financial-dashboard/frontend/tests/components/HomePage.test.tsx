@@ -1,18 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { render, screen } from '@testing-library/react'
 import Home from '@/app/page'
-import { HOME_SECTIONS } from '@/lib/capital-home'
 
 describe('有为无畏资本首页', () => {
-  it('顶部第一行渲染五个板块入口，路径与文案一致', () => {
-    render(<Home />)
-    const bar = screen.getByTestId('home-sections')
-    const links = within(bar).getAllByRole('link')
-    expect(links).toHaveLength(5)
-    HOME_SECTIONS.forEach((section, i) => {
-      expect(links[i]).toHaveAttribute('href', section.href)
-      expect(links[i]).toHaveTextContent(section.label)
-    })
+  it('不再重复渲染板块入口卡片，入口统一收归顶部导航', () => {
+    const { container } = render(<Home />)
+    expect(screen.queryByTestId('home-sections')).not.toBeInTheDocument()
+    expect(container.querySelector('main')?.querySelectorAll('a')).toHaveLength(0)
   })
 
   it('主体包含公司介绍、投资哲学与价值观三大块', () => {
@@ -29,5 +25,15 @@ describe('有为无畏资本首页', () => {
     expect(screen.queryByTestId('market-distribution')).not.toBeInTheDocument()
     expect(screen.queryByText('加载中...')).not.toBeInTheDocument()
     expect(screen.queryByText(/¥[\d,]+\.\d{2}/)).not.toBeInTheDocument()
+  })
+
+  it('采用蓝色系彩色视觉，并为深色模式定义对应 token', () => {
+    const { container } = render(<Home />)
+    expect(container.querySelector('.capital-page')).toBeInTheDocument()
+    expect(container.querySelector('.capital-hero')).toBeInTheDocument()
+    const css = readFileSync(resolve(process.cwd(), 'app/globals.css'), 'utf8')
+    const darkBlock = css.match(/\.dark\s*\{[\s\S]*?\}/)?.[0] ?? ''
+    expect(darkBlock).toContain('--capital-hero-from')
+    expect(darkBlock).toContain('--capital-page-from')
   })
 })
