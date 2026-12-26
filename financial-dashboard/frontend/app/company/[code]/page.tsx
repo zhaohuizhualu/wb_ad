@@ -99,7 +99,7 @@ export default function CompanyDetail({
   const summaryCards = buildSummaryCards(latest, currency)
 
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-6">
           <Link href="/" className="text-blue-600 hover:underline">

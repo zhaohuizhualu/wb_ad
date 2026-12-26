@@ -70,7 +70,7 @@ export default function ScreenerPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="site-page min-h-screen">
       <div className="mx-auto max-w-6xl px-6 py-12">
         <header className="mb-8">
           <h1 className="text-2xl font-bold text-gray-900">筛选股票</h1>
