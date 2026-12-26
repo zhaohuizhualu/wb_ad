@@ -15,7 +15,7 @@ import {
   MARKET_FILTER_ALL,
   calcHoldingsTotals,
   filterHoldingsByMarket,
-  sortHoldingsByCnyMarketValue,
+  sortByMarket,
 } from '@/lib/portfolio-calc'
 import NotesCell from './NotesCell'
 
@@ -43,7 +43,7 @@ export default function HoldingsTable({ items, summary, onChanged, onError }: Ho
   const [savingEdit, setSavingEdit] = useState(false)
 
   const filtered = filterHoldingsByMarket(items, marketFilter)
-  const visibleItems = sortHoldingsByCnyMarketValue(filtered, summary)
+  const visibleItems = sortByMarket(filtered)
   const totals = calcHoldingsTotals(items, summary, marketFilter)
 
   const handleDelete = async (id: number) => {

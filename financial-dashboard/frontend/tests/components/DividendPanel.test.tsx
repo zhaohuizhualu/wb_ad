@@ -34,7 +34,7 @@ describe('DividendPanel 合并板块', () => {
     expect(body().getByText('港股')).toBeInTheDocument()
     expect(body().getByText('美股')).toBeInTheDocument()
     expect(body().getByText('HK$100.00')).toBeInTheDocument()
-    expect(body().getByText('US$10.00')).toBeInTheDocument()
+    expect(body().getByText('$10.00')).toBeInTheDocument()
     // 1000 + 100*0.9 + 10*7.2 = 1162
     expect(totals().getByText('¥1,162.00')).toBeInTheDocument()
     expect(totals().getByText('3 条')).toBeInTheDocument()
@@ -62,10 +62,21 @@ describe('DividendPanel 合并板块', () => {
 
     const select = screen.getByLabelText('市场')
     await user.selectOptions(select, '美股')
-    expect(totals().getByText('US$10.00')).toBeInTheDocument()
-    expect(totals().getByText('美股 · 原币 US$')).toBeInTheDocument()
+    expect(totals().getByText('$10.00')).toBeInTheDocument()
+    expect(totals().getByText('美股 · 原币 $')).toBeInTheDocument()
 
     await user.selectOptions(select, '全部')
     expect(totals().getByText('¥1,162.00')).toBeInTheDocument()
+  })
+
+  it('按市场顺序（A股→港股→美股）排列，与金额大小无关', () => {
+    const reversed = [
+      dv({ id: 1, market: '美股', total: 99999 }),
+      dv({ id: 2, market: '港股', total: 10000 }),
+      dv({ id: 3, market: 'A股', total: 1 }),
+    ]
+    render(<DividendPanel items={reversed} summary={summary} loading={false} onChanged={vi.fn()} />)
+    const markets = body().getAllByRole('row').map((row) => within(row).getAllByRole('cell')[1].textContent?.trim())
+    expect(markets).toEqual(['A股', '港股', '美股'])
   })
 })

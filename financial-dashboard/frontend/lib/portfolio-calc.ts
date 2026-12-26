@@ -15,7 +15,7 @@ import type {
   PortfolioItem,
   PortfolioSummary,
 } from '@/lib/api'
-import { calcMarketValue, getMarketCurrency, getMarketRate, round2 } from './portfolio-format'
+import { MARKET_OPTIONS, calcMarketValue, getMarketCurrency, getMarketRate, round2 } from './portfolio-format'
 
 /** 市场筛选的默认项：显示全部市场的持仓。 */
 export const MARKET_FILTER_ALL = '全部'
@@ -101,6 +101,21 @@ export function sortByCnyAmount<T extends { market: string }>(
     return amount === null || amount === undefined ? -Infinity : amount * getMarketRate(item.market, summary)
   }
   return [...items].sort((a, b) => cny(b) - cny(a))
+}
+
+/**
+ * 按市场顺序排列（默认 A股 → 港股 → 美股），组内保持原相对顺序（稳定排序），
+ * 预置顺序之外的市场排在末尾。供各合并板块共用，不修改入参。
+ */
+export function sortByMarket<T extends { market: string }>(
+  items: T[],
+  marketOrder: readonly string[] = MARKET_OPTIONS
+): T[] {
+  const rank = (market: string) => {
+    const idx = marketOrder.indexOf(market)
+    return idx === -1 ? marketOrder.length : idx
+  }
+  return [...items].sort((a, b) => rank(a.market) - rank(b.market))
 }
 
 /** 合并后的持仓排序：跨市场按「人民币市值」降序；市值缺失排最后（不修改入参）。 */

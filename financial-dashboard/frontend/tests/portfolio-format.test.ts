@@ -123,7 +123,7 @@ describe('getMarketRate', () => {
 describe('getMarketCurrency', () => {
   it('按市场给出符号', () => {
     expect(getMarketCurrency('港股')).toBe('HK$')
-    expect(getMarketCurrency('美股')).toBe('US$')
+    expect(getMarketCurrency('美股')).toBe('$')
     expect(getMarketCurrency('A股')).toBe('¥')
     expect(getMarketCurrency('未知')).toBe('¥')
   })

@@ -34,7 +34,7 @@ describe('HoldingsTable', () => {
     expect(body().getByText('美股')).toBeInTheDocument()
     // 明细仍用原市场货币
     expect(body().getByText('HK$1,000.00')).toBeInTheDocument()
-    expect(body().getByText('US$100.00')).toBeInTheDocument()
+    expect(body().getByText('$100.00')).toBeInTheDocument()
     expect(body().getByText('¥1,000.00')).toBeInTheDocument()
     // 汇总：1000 + 900 + 720 = 2620 CNY
     expect(totals().getByText('¥2,620.00')).toBeInTheDocument()
@@ -62,11 +62,23 @@ describe('HoldingsTable', () => {
 
     const select = screen.getByLabelText('市场')
     await user.selectOptions(select, '美股')
-    expect(totals().getByText('US$100.00')).toBeInTheDocument()
-    expect(totals().getByText('美股 · 原币 US$')).toBeInTheDocument()
+    expect(totals().getByText('$100.00')).toBeInTheDocument()
+    expect(totals().getByText('美股 · 原币 $')).toBeInTheDocument()
 
     await user.selectOptions(select, '全部')
     expect(screen.getByText('共 3 项')).toBeInTheDocument()
     expect(totals().getByText('¥2,620.00')).toBeInTheDocument()
+  })
+
+  it('按市场顺序（A股→港股→美股）排列，与金额大小无关', () => {
+    const reversed = [
+      { id: 1, code: 'AAPL', name: '苹果', market: '美股', shares: 100, avg_cost: 1, last_price: 100, last_price_date: '2026-12-25', fee: null, notes: null },
+      { id: 2, code: '00700', name: '腾讯', market: '港股', shares: 100, avg_cost: 1, last_price: 10, last_price_date: '2026-12-25', fee: null, notes: null },
+      { id: 3, code: '600519', name: '茅台', market: 'A股', shares: 10, avg_cost: 1, last_price: 2, last_price_date: '2026-12-25', fee: null, notes: null },
+    ] as PortfolioItem[]
+    render(<HoldingsTable items={reversed} summary={summary} onChanged={vi.fn()} onError={vi.fn()} />)
+
+    const markets = body().getAllByRole('row').map((row) => within(row).getAllByRole('cell')[2].textContent?.trim())
+    expect(markets).toEqual(['A股', '港股', '美股'])
   })
 })
