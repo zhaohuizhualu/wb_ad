@@ -7,6 +7,7 @@
  */
 
 export { getMetrics, getQuarterlyMetrics, getCompanies, addCompany, getBusinessUpdates, refreshCompanyData, stockSearch } from './companies'
+export { getMetricCatalog, getMetricSelection, updateMetricSelection } from './companyMetrics'
 export { getPortfolio, addPortfolioItem, updatePortfolioItem, deletePortfolioItem, refreshPortfolioPrices, getPortfolioSummary } from './portfolio'
 export { getValuation, getYtdCompare, getLookThrough, getDividendYieldHistory } from './valuation'
 export { getDecisionLogs, addDecisionLog, updateDecisionLog, deleteDecisionLog } from './decisionLogs'

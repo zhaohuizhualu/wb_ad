@@ -29,6 +29,28 @@ export interface CoreMetric {
   net_profit_yoy?: number | null
 }
 
+/** 统一指标目录中的一项。 */
+export interface MetricDefinition {
+  key: string
+  label: string
+  description: string
+  unit: 'currency' | 'percent' | '亿元'
+  category: string
+  scope: string
+  /** true = 每家公司固定展示的标配指标；false = 可按公司加载的扩展指标。 */
+  default: boolean
+  /** 适用市场；空数组表示全市场通用。 */
+  markets: string[]
+}
+
+export interface MetricSelectionResponse {
+  code: string
+  default_metrics: MetricDefinition[]
+  /** 当前公司所在市场可加载的扩展指标。 */
+  optional_metrics: MetricDefinition[]
+  selected: string[]
+}
+
 export interface QuarterlyMetric {
   label: string
   year: number
