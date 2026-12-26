@@ -13,7 +13,7 @@ import {
   MARKET_FILTER_ALL,
   calcDividendSectionTotals,
   filterByMarket,
-  sortByCnyAmount,
+  sortByMarket,
 } from '@/lib/portfolio-calc'
 import DividendRow from '@/components/dividends/DividendRow'
 
@@ -89,7 +89,7 @@ export default function DividendPanel({
     await onChanged()
   }
 
-  const visible = sortByCnyAmount(filterByMarket(items, marketFilter), summary, (d) => d.total)
+  const visible = sortByMarket(filterByMarket(items, marketFilter))
   const totals = calcDividendSectionTotals(items, summary, marketFilter)
 
   const inputCls = 'w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none'

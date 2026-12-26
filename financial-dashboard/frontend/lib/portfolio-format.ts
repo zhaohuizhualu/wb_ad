@@ -64,7 +64,7 @@ export function getMarketRate(market: string, summary: PortfolioSummary | null):
 /** 根据市场获取货币符号 */
 export function getMarketCurrency(market: string): string {
   if (market === '港股') return 'HK$'
-  if (market === '美股') return 'US$'
+  if (market === '美股') return '$'
   return '¥'
 }
 

@@ -14,6 +14,7 @@ import {
   groupAndSortByMarketValue,
   groupByMarket,
   sortByCnyAmount,
+  sortByMarket,
   sortHoldingsByCnyMarketValue,
 } from '../lib/portfolio-calc'
 import type {
@@ -316,15 +317,16 @@ describe('清仓 / 期权 / 股息合并板块：筛选 / 排序 / 汇总', () =
     expect(closedStocks.map((i) => i.id)).toEqual([1, 2, 3])
   })
 
-  it('按人民币金额跨市场降序，缺失排最后且不改入参', () => {
+  it('按市场顺序排列（A股→港股→美股），与金额大小无关，组内稳定且不改入参', () => {
     const mixed = [
-      stock({ id: 1, market: 'A股', sell_total: 500 }),
-      stock({ id: 2, market: '美股', sell_total: 100 }), // 100 USD = 720 CNY
-      stock({ id: 3, market: '港股', sell_total: 1000 }), // 1000 HKD = 900 CNY
-      stock({ id: 4, market: 'A股', sell_total: null }),
+      stock({ id: 1, market: '美股', sell_total: 9999 }), // 金额最大，仍排最后
+      stock({ id: 2, market: '港股', sell_total: 100 }),
+      stock({ id: 3, market: 'A股', sell_total: 1 }), // 金额最小，仍排最前
+      stock({ id: 4, market: 'A股', sell_total: 500 }), // 同市场内保持原相对顺序
+      stock({ id: 5, market: '未知市场', sell_total: 8888 }),
     ]
-    expect(sortByCnyAmount(mixed, summary, (i) => i.sell_total).map((i) => i.id)).toEqual([3, 2, 1, 4])
-    expect(mixed[0].id).toBe(1)
+    expect(sortByMarket(mixed).map((i) => i.id)).toEqual([3, 4, 2, 1, 5])
+    expect(mixed.map((i) => i.id)).toEqual([1, 2, 3, 4, 5])
   })
 
   it('已清仓股票：选定市场保持原币，默认全部折人民币', () => {
@@ -350,7 +352,7 @@ describe('清仓 / 期权 / 股息合并板块：筛选 / 排序 / 汇总', () =
     expect(us.cost).toBe(100)
     expect(us.profit).toBe(20)
     expect(us.profitRate).toBe(20)
-    expect(us.currency).toBe('US$')
+    expect(us.currency).toBe('$')
     expect(us.convertedToCny).toBe(false)
 
     const all = calcClosedOptionSectionTotals(closedOptions, summary, MARKET_FILTER_ALL)

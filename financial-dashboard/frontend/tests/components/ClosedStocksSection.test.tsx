@@ -47,7 +47,7 @@ describe('ClosedStocksSection', () => {
     expect(body().getByText('美股')).toBeInTheDocument()
     // 明细仍用原市场货币
     expect(body().getByText('HK$1,200.00')).toBeInTheDocument()
-    expect(body().getByText('US$120.00')).toBeInTheDocument()
+    expect(body().getByText('$120.00')).toBeInTheDocument()
     // 汇总：800 + 1000*0.9 + 100*7.2 = 2420；200 + 200*0.9 + 20*7.2 = 524
     expect(totals().getByText('¥2,420.00')).toBeInTheDocument()
     expect(totals().getByText('+¥524.00')).toBeInTheDocument()
@@ -91,11 +91,30 @@ describe('ClosedStocksSection', () => {
 
     const select = screen.getByLabelText('市场')
     await user.selectOptions(select, '美股')
-    expect(totals().getByText('US$100.00')).toBeInTheDocument()
-    expect(totals().getByText('美股 · 原币 US$')).toBeInTheDocument()
+    expect(totals().getByText('$100.00')).toBeInTheDocument()
+    expect(totals().getByText('美股 · 原币 $')).toBeInTheDocument()
 
     await user.selectOptions(select, '全部')
     expect(screen.getByText('共 3 项')).toBeInTheDocument()
     expect(totals().getByText('¥2,420.00')).toBeInTheDocument()
+  })
+
+  it('按市场顺序（A股→港股→美股）排列，与金额大小无关', () => {
+    const reversed = [
+      cs({ id: 1, market: '美股', sell_total: 99999 }),
+      cs({ id: 2, market: '港股', sell_total: 10000 }),
+      cs({ id: 3, market: 'A股', sell_total: 1 }),
+    ]
+    render(
+      <ClosedStocksSection
+        items={reversed}
+        summary={summary}
+        onChanged={vi.fn()}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn()}
+      />
+    )
+    const markets = body().getAllByRole('row').map((row) => within(row).getAllByRole('cell')[2].textContent?.trim())
+    expect(markets).toEqual(['A股', '港股', '美股'])
   })
 })

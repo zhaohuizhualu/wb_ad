@@ -45,7 +45,7 @@ describe('ClosedOptionsSection', () => {
     expect(body().getByText('港股')).toBeInTheDocument()
     expect(body().getByText('美股')).toBeInTheDocument()
     expect(body().getByText('HK$1,100.00')).toBeInTheDocument()
-    expect(body().getByText('US$120.00')).toBeInTheDocument()
+    expect(body().getByText('$120.00')).toBeInTheDocument()
     // 保证金 1000*0.9 + 100*7.2 = 1620；净权利金 100*0.9 + 20*7.2 = 234
     expect(totals().getByText('¥1,620.00')).toBeInTheDocument()
     expect(totals().getByText('+¥234.00')).toBeInTheDocument()
@@ -69,8 +69,27 @@ describe('ClosedOptionsSection', () => {
     expect(screen.getByText('共 1 项')).toBeInTheDocument()
     expect(body().queryByText('TCH260130C500')).not.toBeInTheDocument()
     expect(body().getByText('AAPL260119C200')).toBeInTheDocument()
-    expect(totals().getByText('US$100.00')).toBeInTheDocument()
-    expect(totals().getByText('+US$20.00')).toBeInTheDocument()
-    expect(totals().getByText('美股 · 原币 US$')).toBeInTheDocument()
+    expect(totals().getByText('$100.00')).toBeInTheDocument()
+    expect(totals().getByText('+$20.00')).toBeInTheDocument()
+    expect(totals().getByText('美股 · 原币 $')).toBeInTheDocument()
+  })
+
+  it('按市场顺序（A股→港股→美股）排列，与金额大小无关', () => {
+    const reversed = [
+      co({ id: 1, market: '美股', close_total: 99999 }),
+      co({ id: 2, market: '港股', close_total: 10000 }),
+      co({ id: 3, market: 'A股', close_total: 1 }),
+    ]
+    render(
+      <ClosedOptionsSection
+        items={reversed}
+        summary={summary}
+        onChanged={vi.fn()}
+        onDelete={vi.fn()}
+        onUpdate={vi.fn()}
+      />
+    )
+    const markets = body().getAllByRole('row').map((row) => within(row).getAllByRole('cell')[1].textContent?.trim())
+    expect(markets).toEqual(['A股', '港股', '美股'])
   })
 })

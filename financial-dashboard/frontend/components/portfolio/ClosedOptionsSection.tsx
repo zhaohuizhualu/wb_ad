@@ -6,7 +6,7 @@ import {
   MARKET_FILTER_ALL,
   calcClosedOptionSectionTotals,
   filterByMarket,
-  sortByCnyAmount,
+  sortByMarket,
 } from '@/lib/portfolio-calc'
 import { MARKET_OPTIONS, formatNumber, profitColor } from '@/lib/portfolio-format'
 import ClosedOptionForm from './ClosedOptionForm'
@@ -29,7 +29,7 @@ export default function ClosedOptionsSection({
   onUpdate,
 }: ClosedOptionsSectionProps) {
   const [marketFilter, setMarketFilter] = useState<string>(MARKET_FILTER_ALL)
-  const visible = sortByCnyAmount(filterByMarket(items, marketFilter), summary, (i) => i.close_total)
+  const visible = sortByMarket(filterByMarket(items, marketFilter))
   const totals = calcClosedOptionSectionTotals(items, summary, marketFilter)
 
   return (
