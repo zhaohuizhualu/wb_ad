@@ -1,6 +1,6 @@
 /** 全站财务分析页面：指标检索、详情与候选项展示。 */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import AnalysisPage from '@/app/analysis/page'
 import * as api from '@/lib/api'
 import type { CategoryGuide } from '@/lib/api'
@@ -112,14 +112,16 @@ describe('AnalysisPage', () => {
     expect(screen.getByText('市盈率 TTM')).toBeTruthy()
   })
 
-  it('点击可查看指标展示公式、跨公司排行与趋势图', async () => {
+  it('点击可查看指标展示跨公司排行与趋势图，展开解释后可见公式', async () => {
     render(<AnalysisPage />)
     fireEvent.click(await screen.findByText('净资产收益率'))
     await waitFor(() => expect(api.getAnalysisMetric).toHaveBeenCalledWith('roe'))
     expect(await screen.findByTestId('metric-trend-chart')).toBeTruthy()
     expect(screen.getByText('英伟达')).toBeTruthy()
     expect(screen.getByText(/101\.49%/)).toBeTruthy()
-    expect(screen.getAllByText(/归母净利润 ÷ 平均归母净资产/).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /指标解释/ }))
+    const panel = screen.getByTestId('metric-explanation')
+    expect(within(panel).getByText(/归母净利润 ÷ 平均归母净资产/)).toBeTruthy()
   })
 
   it('点击待接入指标只展示原因，不请求详情数据', async () => {
@@ -171,10 +173,53 @@ describe('AnalysisPage', () => {
     expect(screen.queryByText('赚钱能力强不强')).toBeNull()
   })
 
-  it('指标详情优先展示一句白话解读', async () => {
+  it('指标解释默认收起，点击后在趋势图下侧展开定义与白话解读', async () => {
     render(<AnalysisPage />)
     fireEvent.click(await screen.findByText('净资产收益率'))
-    expect(await screen.findByText(/白话：股东每投 100 元一年赚回多少/)).toBeTruthy()
-    expect(screen.getAllByText(/归母净利润 ÷ 平均归母净资产/).length).toBeGreaterThan(0)
+    await screen.findByTestId('metric-trend-chart')
+    expect(screen.queryByTestId('metric-explanation')).toBeNull()
+    const toggle = screen.getByRole('button', { name: /指标解释/ })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(toggle)
+    const panel = screen.getByTestId('metric-explanation')
+    expect(within(panel).getByText('股东投入资本的年度回报率')).toBeTruthy()
+    expect(within(panel).getByText('股东每投 100 元一年赚回多少')).toBeTruthy()
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.click(toggle)
+    expect(screen.queryByTestId('metric-explanation')).toBeNull()
+  })
+
+  it('解释项位于趋势图之后，展开后不遮挡排行表', async () => {
+    render(<AnalysisPage />)
+    fireEvent.click(await screen.findByText('净资产收益率'))
+    const chart = await screen.findByTestId('metric-trend-chart')
+    fireEvent.click(screen.getByRole('button', { name: /指标解释/ }))
+    const panel = screen.getByTestId('metric-explanation')
+    expect(chart.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('待接入指标在原因下侧同样可展开解释', async () => {
+    render(<AnalysisPage />)
+    fireEvent.click(await screen.findByText('EV/EBITDA'))
+    expect(await screen.findByText(/依赖 EV 与 EBITDA/)).toBeTruthy()
+    expect(screen.queryByTestId('metric-explanation')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /指标解释/ }))
+    const panel = screen.getByTestId('metric-explanation')
+    expect(within(panel).getByText('企业价值倍数')).toBeTruthy()
+    expect(within(panel).getByText('整体收购代价是几年经营利润')).toBeTruthy()
+  })
+
+  it('切换指标后解释项重新收起', async () => {
+    render(<AnalysisPage />)
+    fireEvent.click(await screen.findByText('净资产收益率'))
+    await screen.findByTestId('metric-trend-chart')
+    fireEvent.click(screen.getByRole('button', { name: /指标解释/ }))
+    expect(screen.getByTestId('metric-explanation')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('市盈率 TTM'))
+    await waitFor(() => expect(api.getAnalysisMetric).toHaveBeenCalledWith('pe_ttm'))
+    expect(screen.queryByTestId('metric-explanation')).toBeNull()
   })
 })

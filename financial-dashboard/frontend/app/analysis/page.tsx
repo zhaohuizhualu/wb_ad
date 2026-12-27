@@ -24,6 +24,7 @@ export default function AnalysisPage() {
   const [status, setStatus] = useState('')
   const [viewMode, setViewMode] = useState<'guide' | 'list'>('guide')
   const [selected, setSelected] = useState<AnalysisMetricDefinition | null>(null)
+  const [explainOpen, setExplainOpen] = useState(false)
   const [detail, setDetail] = useState<MetricDetailResponse | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [companyFilter, setCompanyFilter] = useState('')
@@ -49,6 +50,7 @@ export default function AnalysisPage() {
 
   const openMetric = useCallback(async (metric: AnalysisMetricDefinition) => {
     setSelected(metric)
+    setExplainOpen(false)
     setDetail(null)
     setCompanyFilter('')
     if (metric.status !== 'ready') return
@@ -218,11 +220,6 @@ export default function AnalysisPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold text-gray-900 sm:text-xl">{selected.label}</h2>
-                    {selected.plain && selected.plain !== selected.description && (
-                      <p className="mt-1 text-sm font-medium text-blue-700">白话：{selected.plain}</p>
-                    )}
-                    <p className="mt-1 text-sm text-gray-600">{selected.description}</p>
-                    <p className="mt-1 text-xs text-gray-500">计算口径：{selected.formula}</p>
                     <p className="mt-1 text-xs text-gray-400">
                       分类：{selected.category} · 单位：{selected.unit}
                       {selected.markets.length ? ` · 适用：${selected.markets.join(' / ')}` : ' · 全市场'}
@@ -297,6 +294,43 @@ export default function AnalysisPage() {
                     <MetricTrendChart series={detailSeries} unit={detail?.unit || selected.unit} />
                   </div>
                 )}
+
+                <div className="mt-5 border-t border-blue-100 pt-4">
+                  <button
+                    type="button"
+                    aria-expanded={explainOpen}
+                    aria-controls="metric-explanation-panel"
+                    onClick={() => setExplainOpen((open) => !open)}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg bg-blue-50/70 px-3 py-2 text-left transition hover:bg-blue-50"
+                  >
+                    <span className="text-sm font-semibold text-gray-800">指标解释</span>
+                    <span className="text-xs font-medium text-blue-700">
+                      {explainOpen ? '收起 ▲' : '展开定义与白话解读 ▼'}
+                    </span>
+                  </button>
+                  {explainOpen && (
+                    <div
+                      id="metric-explanation-panel"
+                      data-testid="metric-explanation"
+                      className="mt-3 space-y-2 rounded-xl border border-blue-100 bg-white px-4 py-3 text-sm text-gray-700"
+                    >
+                      <p>
+                        <span className="font-semibold text-gray-800">定义：</span>
+                        {selected.description}
+                      </p>
+                      {selected.plain && selected.plain !== selected.description && (
+                        <p className="text-blue-800">
+                          <span className="font-semibold">白话解读：</span>
+                          {selected.plain}
+                        </p>
+                      )}
+                      <p>
+                        <span className="font-semibold text-gray-800">计算口径：</span>
+                        {selected.formula}
+                      </p>
+                    </div>
+                  )}
+                </div>
               </section>
             )}
 
