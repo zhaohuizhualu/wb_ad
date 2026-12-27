@@ -22,7 +22,7 @@ _ROWS = [
     ("net_profit", "净利润", ["归母净利润", "net income"], "归属于母公司股东的年度净利润",
      "利润表：归母净利润", "currency", "规模", [], "ready", "东财三市场主指标 / core_metrics"),
     ("operating_cost", "营业成本", ["成本", "cogs"], "营业收入对应的直接成本",
-     "营业收入 − 毛利润", "currency", "规模", ["A股"], "ready", "东财 F10 主指标推算"),
+     "营业收入 − 毛利润", "currency", "规模", [], "ready", "东财主指标营收与毛利派生"),
     ("total_assets", "总资产", ["资产总额", "assets"], "期末资产总计",
      "资产负债表：资产总计", "currency", "规模", ["A股", "港股"], "ready", "东财 A股/港股主指标"),
     ("total_liabilities", "总负债", ["负债总额", "liabilities"], "期末负债合计",

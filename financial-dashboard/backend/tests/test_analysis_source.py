@@ -29,6 +29,7 @@ def test_extract_rows_scales_and_filters_annual_rows():
 
     rows = [
         {"REPORT_TYPE": "年报", "REPORT_DATE": "2025-12-31", "ROEJQ": 32.53,
+         "TOTALOPERATEREVE": 100.0, "MLR": 91.0,
          "TOTAL_SHARE": 1250081601, "JYXJLYYSR": 0.364385},
         {"REPORT_TYPE": "三季报", "REPORT_DATE": "2025-09-30", "ROEJQ": 24.47},
         {"REPORT_TYPE": "年报", "REPORT_DATE": "2024-12-31", "ROEJQ": None},
@@ -40,6 +41,7 @@ def test_extract_rows_scales_and_filters_annual_rows():
     assert ("roe", 2025) and len([r for r in out if r["metric_key"] == "roe"]) == 1
     assert by_key[("total_shares", 2025)] == 12.500816
     assert by_key[("ocf_to_revenue", 2025)] == 36.44
+    assert by_key[("operating_cost", 2025)] == 9.0
 
 
 def test_extract_rows_hk_and_us_year_rules():

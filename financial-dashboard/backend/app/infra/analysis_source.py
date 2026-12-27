@@ -85,7 +85,25 @@ def extract_rows(market: str, rows: list) -> list:
             if value is None:
                 continue
             result.append({"metric_key": key, "report_year": year, "value": value})
+    result.extend(_derive_operating_cost(result))
     return result
+
+
+def _derive_operating_cost(rows: list) -> list:
+    """由同年度营业收入减毛利润派生营业成本，补齐主指标未直接给出的口径。"""
+    by_year = {}
+    for row in rows:
+        if row["metric_key"] in ("revenue", "gross_profit"):
+            by_year.setdefault(row["report_year"], {})[row["metric_key"]] = row["value"]
+    derived = []
+    for year, pair in by_year.items():
+        if "revenue" in pair and "gross_profit" in pair:
+            derived.append({
+                "metric_key": "operating_cost",
+                "report_year": year,
+                "value": round(pair["revenue"] - pair["gross_profit"], 4),
+            })
+    return derived
 
 
 def _request_rows(code: str, market: str) -> list:

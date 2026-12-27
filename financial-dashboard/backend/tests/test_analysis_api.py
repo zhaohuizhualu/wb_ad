@@ -96,6 +96,14 @@ def test_refresh_persists_eastmoney_and_core_metrics(client, db_session, monkeyp
     ))
     db_session.commit()
 
+    class FakeDividendHistory:
+        def __init__(self, _db):
+            pass
+
+        def history(self, _code):
+            return {"series": [{"year": 2025, "yield_pct": 3.5, "total_amount": 300.0}]}
+
+    monkeypatch.setattr(analysis_service, "DividendHistoryService", FakeDividendHistory)
     monkeypatch.setattr(
         analysis_service, "fetch_company_metric_values",
         lambda code: [
@@ -105,7 +113,7 @@ def test_refresh_persists_eastmoney_and_core_metrics(client, db_session, monkeyp
     )
     body = client.post(f"{BASE}/refresh", params={"code": "600519.SH"}).json()
     assert body["companies"] == 1
-    assert body["values"] == 3
+    assert body["values"] == 5
     assert body["failed"] == []
 
     roe = client.get(f"{BASE}/metric/roe").json()["series"][0]
@@ -113,5 +121,8 @@ def test_refresh_persists_eastmoney_and_core_metrics(client, db_session, monkeyp
     # core_metrics 的营收口径优先于东财原始值
     revenue = client.get(f"{BASE}/metric/revenue").json()["series"][0]
     assert revenue["latest"] == 172054171890.91
+    # 分红历史同步进全站指标
+    assert client.get(f"{BASE}/metric/dividend_yield").json()["series"][0]["latest"] == 3.5
+    assert client.get(f"{BASE}/metric/dividend_amount").json()["series"][0]["latest"] == 300.0
 
     assert client.post(f"{BASE}/refresh", params={"code": "NOPE.O"}).status_code == 404
