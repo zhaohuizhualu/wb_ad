@@ -23,4 +23,12 @@ export {
 } from './investmentNotes'
 export { getBuffettIndicator, refreshBuffettIndicator } from './macro'
 export type { BuffettPoint, BuffettMarket, BuffettResponse } from './macro'
+export {
+  getAnalysisCatalog, getAnalysisMetric, getAnalysisCompany, refreshAnalysisMetrics,
+} from './analysis'
+export type {
+  MetricCoverage, AnalysisMetricDefinition, AnalysisCatalogResponse,
+  MetricPoint, MetricSeries, MetricDetailResponse,
+  CompanyMetricItem, CompanyMetricsResponse, AnalysisRefreshResponse,
+} from './analysis'
 export * from './types'

@@ -1,0 +1,158 @@
+"""全站财务分析用例：目录检索、指标详情、公司指标与数据刷新。"""
+from loguru import logger
+
+from app.domain.analysis_catalog import (
+    metric_by_key, search_metrics, summary,
+)
+from app.domain.errors import NotFoundError
+from app.domain.securities import detect_market
+from app.infra.analysis_source import fetch_company_metric_values
+from app.models.models import CoreMetric
+from app.repositories.analysis import AnalysisRepository
+from app.repositories.company import CompanyRepository
+
+# core_metrics 与全站目录的对齐关系，保证个股页与全站分析同口径。
+_CORE_FIELDS = {
+    "revenue": "currency",
+    "gross_profit": "currency",
+    "net_profit": "currency",
+    "gross_margin": "percent",
+    "net_margin": "percent",
+    "free_cash_flow": "currency",
+    "revenue_yoy": "percent",
+    "gross_profit_yoy": "percent",
+    "net_profit_yoy": "percent",
+}
+
+
+def _rows_from_core(db, company_id: int) -> list:
+    """把个股页已经维护的 core_metrics 年度行映射到全站指标值。"""
+    records = db.query(CoreMetric).filter(
+        CoreMetric.company_id == company_id,
+        CoreMetric.report_type == "annual",
+    ).all()
+    rows = []
+    for record in records:
+        for key, unit in _CORE_FIELDS.items():
+            value = getattr(record, key, None)
+            if value is None:
+                continue
+            rows.append({
+                "metric_key": key,
+                "report_year": int(record.report_year),
+                "value": float(value),
+                "unit": unit,
+                "source": "core_metrics",
+            })
+    return rows
+
+
+def _merge_rows(rows: list) -> list:
+    """按 (metric_key, year) 去重，core_metrics 口径优先于东财主指标。"""
+    merged = {}
+    for row in rows:
+        ident = (row["metric_key"], row["report_year"])
+        if ident not in merged or row.get("source") == "core_metrics":
+            merged[ident] = row
+    return list(merged.values())
+
+
+def _group_points(rows: list) -> tuple:
+    """按 (company_id, metric_key) 归集 [{year, value}]，并返回最新年度与值。"""
+    grouped = {}
+    for row in rows:
+        grouped.setdefault((row.company_id, row.metric_key), []).append(
+            {"year": int(row.report_year), "value": float(row.value)}
+        )
+    for points in grouped.values():
+        points.sort(key=lambda p: p["year"])
+    return grouped
+
+
+class AnalysisService:
+    def __init__(self, db):
+        self.db = db
+        self.companies = CompanyRepository(db)
+        self.repo = AnalysisRepository(db)
+
+    def catalog(self, query="", category="", status="", market="") -> dict:
+        metrics = search_metrics(query, category, status, market)
+        coverage = self.repo.coverage()
+        for metric in metrics:
+            metric["coverage"] = coverage.get(
+                metric["key"], {"companies": 0, "latest_year": None}
+            )
+        return {"summary": summary(), "metrics": metrics}
+
+    def metric_detail(self, key: str, code: str = None) -> dict:
+        metric = metric_by_key(key)
+        if metric is None:
+            raise NotFoundError("指标不存在")
+
+        companies = {c.id: c for c in self.companies.all()}
+        grouped = _group_points(self.repo.by_metric(key))
+        series = []
+        for (company_id, _), points in grouped.items():
+            company = companies.get(company_id)
+            if company is None:
+                continue
+            if code and company.code.upper() != code.upper():
+                continue
+            series.append({
+                "code": company.code,
+                "name": company.name,
+                "market": detect_market(company.code),
+                "points": points,
+                "latest_year": points[-1]["year"],
+                "latest": points[-1]["value"],
+            })
+        series.sort(key=lambda row: (-row["latest"], row["code"]))
+        return {"metric": metric, "unit": metric["unit"], "series": series}
+
+    def company_metrics(self, code: str) -> dict:
+        company = self.companies.get_by_code(code)
+        if company is None:
+            raise NotFoundError("公司不存在")
+
+        grouped = _group_points(self.repo.by_company(company.id))
+        metrics = []
+        for (_, key), points in grouped.items():
+            definition = metric_by_key(key)
+            if definition is None:
+                continue
+            metrics.append({
+                "key": key,
+                "label": definition["label"],
+                "category": definition["category"],
+                "unit": definition["unit"],
+                "formula": definition["formula"],
+                "points": points,
+                "latest_year": points[-1]["year"],
+                "latest": points[-1]["value"],
+            })
+        metrics.sort(key=lambda m: (m["category"], m["key"]))
+        return {"code": company.code, "name": company.name, "metrics": metrics}
+
+    def refresh(self, code: str = None) -> dict:
+        if code:
+            company = self.companies.get_by_code(code)
+            if company is None:
+                raise NotFoundError("公司不存在")
+            targets = [company]
+        else:
+            targets = self.companies.all()
+
+        written, failed = 0, []
+        for company in targets:
+            try:
+                rows = fetch_company_metric_values(company.code)
+                for row in rows:
+                    definition = metric_by_key(row["metric_key"])
+                    row["unit"] = definition["unit"] if definition else "currency"
+                    row["source"] = "eastmoney"
+                rows = _merge_rows(rows + _rows_from_core(self.db, company.id))
+                written += self.repo.replace_for_company(company.id, rows)
+            except Exception as exc:
+                logger.warning("刷新 {} 全站指标失败: {}", company.code, exc)
+                failed.append(company.code)
+        return {"companies": len(targets), "values": written, "failed": failed}

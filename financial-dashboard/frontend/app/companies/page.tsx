@@ -32,9 +32,17 @@ export default function CompaniesPage() {
   return (
     <main className="site-page min-h-screen">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">个股分析</h1>
-          <p className="mt-1 text-sm text-gray-500">点击公司 logo 查看财务数据与扩展指标</p>
+        <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">个股分析</h1>
+            <p className="mt-1 text-sm text-gray-500">点击公司 logo 查看财务数据与扩展指标</p>
+          </div>
+          <Link
+            href="/analysis"
+            className="rounded-lg border border-blue-200 bg-white px-4 py-2 text-sm font-medium text-blue-700 transition hover:border-blue-400 hover:bg-blue-50"
+          >
+            全站财务分析 · 指标库 →
+          </Link>
         </header>
 
         {loading && <div className="py-20 text-center text-gray-500">加载中...</div>}

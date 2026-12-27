@@ -76,6 +76,11 @@ const FUNCTION_NAMES = [
   // macro
   'getBuffettIndicator',
   'refreshBuffettIndicator',
+  // full-site analysis
+  'getAnalysisCatalog',
+  'getAnalysisMetric',
+  'getAnalysisCompany',
+  'refreshAnalysisMetrics',
 ]
 
 describe('桶文件导出完整性', () => {

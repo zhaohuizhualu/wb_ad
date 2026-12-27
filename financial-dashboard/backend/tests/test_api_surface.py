@@ -64,6 +64,10 @@ EXPECTED_ROUTES = {
     "DELETE /api/investment-notes/{note_id}",
     "GET /api/macro/buffett",
     "POST /api/macro/buffett/refresh",
+    "GET /api/analysis/catalog",
+    "GET /api/analysis/metric/{key}",
+    "GET /api/analysis/company/{code}",
+    "POST /api/analysis/refresh",
 }
 
 

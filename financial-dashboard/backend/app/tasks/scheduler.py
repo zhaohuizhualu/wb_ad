@@ -14,6 +14,7 @@ from loguru import logger
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.services.analysis import AnalysisService
 from app.services.company_data import sync_target_companies
 from app.services.news import NewsService
 from app.services.valuation import ValuationService
@@ -52,6 +53,21 @@ def _refresh_news() -> None:
         db.close()
 
 
+def _refresh_analysis_metrics() -> None:
+    """刷新全站候选财务指标值；失败只记日志，不影响其他定时任务。"""
+    db = SessionLocal()
+    try:
+        result = AnalysisService(db).refresh()
+        logger.info(
+            "全站财务指标刷新完成：公司 {} 家，指标值 {} 条，失败 {}",
+            result["companies"], result["values"], result["failed"],
+        )
+    except Exception as e:
+        logger.warning("全站财务指标刷新失败: {}", e)
+    finally:
+        db.close()
+
+
 def start_scheduler() -> None:
     scheduler.add_job(
         sync_target_companies,
@@ -64,6 +80,13 @@ def start_scheduler() -> None:
         warm_ytd_cache,
         CronTrigger(hour=16, minute=10),
         id="daily_ytd_warmup",
+        replace_existing=True,
+    )
+    # 全站候选财务指标：每日在财报同步之后刷新
+    scheduler.add_job(
+        _refresh_analysis_metrics,
+        CronTrigger(hour=settings.UPDATE_HOUR, minute=min(settings.UPDATE_MINUTE + 10, 59)),
+        id="daily_analysis_metrics_refresh",
         replace_existing=True,
     )
     # 金融资讯：每 2 小时刷新一次订阅源与关键词搜索
@@ -80,3 +103,4 @@ def start_scheduler() -> None:
     # 启动时立即在后台预热 YTD 缓存与同步公司财报，不阻塞 API 就绪
     warm_ytd_cache()
     threading.Thread(target=sync_target_companies, daemon=True).start()
+    threading.Thread(target=_refresh_analysis_metrics, daemon=True).start()

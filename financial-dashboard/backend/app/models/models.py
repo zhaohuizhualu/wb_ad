@@ -296,3 +296,30 @@ class MacroMarketCap(Base):
     market_cap = Column(Float, nullable=False)
     gdp = Column(Float, nullable=False)
     fetched_at = Column(DateTime, server_default=func.now())
+
+
+class CompanyMetricValue(Base):
+    """全站财务分析的指标值：公司 × 指标 × 年度唯一一条。
+
+    与 ``CoreMetric`` 的区别：这里按指标 key 纵向存储，可容纳数十项候选指标，
+    便于「搜索任一指标 → 跨公司对比 / 历年趋势」，而 CoreMetric 服务个股页的
+    固定九列。刷新按公司整体替换，保证不会残留失效年份。
+    """
+
+    __tablename__ = "company_metric_values"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "metric_key", "report_year",
+            name="uq_company_metric_value",
+        ),
+        {"sqlite_autoincrement": True},
+    )
+
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, index=True, nullable=False)
+    metric_key = Column(String, index=True, nullable=False)
+    report_year = Column(Integer, nullable=False)
+    value = Column(Float, nullable=False)
+    unit = Column(String, nullable=False)
+    source = Column(String)
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
