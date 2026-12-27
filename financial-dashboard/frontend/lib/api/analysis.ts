@@ -11,6 +11,7 @@ export interface AnalysisMetricDefinition {
   label: string
   aliases: string[]
   description: string
+  plain?: string
   formula: string
   unit: string
   category: string
@@ -21,6 +22,27 @@ export interface AnalysisMetricDefinition {
   coverage: MetricCoverage
 }
 
+export interface GuideGroup {
+  name: string
+  desc: string
+  keys: string[]
+  total: number
+  ready: number
+}
+
+export interface CategoryGuide {
+  order: number
+  category: string
+  title: string
+  question: string
+  intro: string
+  tip: string
+  groups: GuideGroup[]
+  total: number
+  ready: number
+  planned: number
+}
+
 export interface AnalysisCatalogResponse {
   summary: {
     total: number
@@ -28,6 +50,7 @@ export interface AnalysisCatalogResponse {
     planned: number
     categories: string[]
   }
+  guides?: CategoryGuide[]
   metrics: AnalysisMetricDefinition[]
 }
 

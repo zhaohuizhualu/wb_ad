@@ -2,7 +2,7 @@
 from loguru import logger
 
 from app.domain.analysis_catalog import (
-    metric_by_key, search_metrics, summary,
+    guides, metric_by_key, search_metrics, summary,
 )
 from app.domain.errors import NotFoundError
 from app.domain.securities import detect_market
@@ -111,7 +111,7 @@ class AnalysisService:
             metric["coverage"] = coverage.get(
                 metric["key"], {"companies": 0, "latest_year": None}
             )
-        return {"summary": summary(), "metrics": metrics}
+        return {"summary": summary(), "guides": guides(), "metrics": metrics}
 
     def metric_detail(self, key: str, code: str = None) -> dict:
         metric = metric_by_key(key)

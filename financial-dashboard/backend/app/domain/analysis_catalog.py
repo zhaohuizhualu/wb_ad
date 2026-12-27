@@ -5,6 +5,7 @@
 - 按类别 / 数据状态 / 适用市场筛选；
 - 提供分类与汇总统计。
 """
+from app.domain.analysis_guides import annotate_metrics, category_guides
 from app.domain.analysis_metrics import find_metric, metric_definitions
 
 CATEGORY_ORDER = [
@@ -14,13 +15,16 @@ CATEGORY_ORDER = [
 
 
 def analysis_metrics() -> list:
-    """完整候选指标目录，保持登记顺序。"""
-    return metric_definitions()
+    """完整候选指标目录（含白话解读），保持登记顺序。"""
+    return annotate_metrics(metric_definitions())
 
 
 def metric_by_key(key: str):
-    """按 key 取指标定义，不存在返回 None。"""
-    return find_metric(key)
+    """按 key 取指标定义（含白话解读），不存在返回 None。"""
+    metric = find_metric(key)
+    if metric is None:
+        return None
+    return annotate_metrics([metric])[0]
 
 
 def categories() -> list:
@@ -76,3 +80,8 @@ def summary() -> dict:
         "planned": len(metrics) - ready,
         "categories": categories(),
     }
+
+
+def guides() -> list:
+    """面向新手的分类导览（按业务顺序，含子分组与统计）。"""
+    return category_guides()

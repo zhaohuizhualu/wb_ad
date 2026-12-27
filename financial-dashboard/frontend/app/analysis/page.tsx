@@ -7,13 +7,14 @@ import {
   getAnalysisCatalog, getAnalysisMetric, refreshAnalysisMetrics,
   type AnalysisCatalogResponse, type AnalysisMetricDefinition, type MetricDetailResponse,
 } from '@/lib/api'
+import { buildGuidedSections } from '@/lib/analysis-guides'
 import { filterCatalogMetrics, formatMetricValue, rankSeries, statusLabel } from '@/lib/analysis-view'
 import { DISCLAIMER } from '@/lib/capital-home'
 
 const currencyForMarket = (market: string): string =>
   market === '港股' ? 'HKD' : market === '美股' ? 'USD' : 'CNY'
 
-/** 全站财务分析：把候选指标开放给所有用户检索、对比与查看历年趋势。 */
+/** 全站财务分析：新手按分类导览认识指标，或直接检索、对比与查看历年趋势。 */
 export default function AnalysisPage() {
   const [catalog, setCatalog] = useState<AnalysisCatalogResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -21,6 +22,7 @@ export default function AnalysisPage() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [status, setStatus] = useState('')
+  const [viewMode, setViewMode] = useState<'guide' | 'list'>('guide')
   const [selected, setSelected] = useState<AnalysisMetricDefinition | null>(null)
   const [detail, setDetail] = useState<MetricDetailResponse | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -87,6 +89,13 @@ export default function AnalysisPage() {
     [catalog, query, category, status]
   )
 
+  const sections = useMemo(
+    () => catalog ? buildGuidedSections(catalog, query, category, status) : [],
+    [catalog, query, category, status]
+  )
+
+  const showGuide = viewMode === 'guide' && Boolean(catalog?.guides?.length)
+
   const detailSeries = useMemo(() => {
     const all = detail?.series || []
     return companyFilter ? all.filter((s) => s.code === companyFilter) : all
@@ -102,11 +111,11 @@ export default function AnalysisPage() {
             </Link>
             <h1 className="mt-2 text-2xl font-bold text-gray-900">全站财务分析 · 指标库</h1>
             <p className="mt-1 text-sm text-gray-600">
-              检索任意财务指标，查看公式口径、覆盖公司、跨公司对比与历年趋势
+              不知道从哪看起？按下面的大类依次了解，或直接搜索口语词、指标名
             </p>
             {catalog && (
               <p className="mt-1 text-xs text-gray-500">
-                共 {catalog.summary.total} 项候选指标（可查看 {catalog.summary.ready} · 待接入 {catalog.summary.planned}）
+                共 {catalog.summary.total} 项候选指标（可查看 {catalog.summary.ready} · 待接入 {catalog.summary.planned}），分 {catalog.summary.categories.length} 个大类
               </p>
             )}
           </div>
@@ -139,30 +148,50 @@ export default function AnalysisPage() {
         {!loading && !error && catalog && (
           <>
             <section className="mb-6 rounded-2xl border border-blue-100 bg-white/90 p-4 shadow-sm sm:p-5">
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索财务指标：ROE、毛利率、资产负债率、股息率、PE…"
-                aria-label="搜索财务指标"
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="搜索财务指标或提问：赚钱能力、借钱稳不稳、真金白银、ROE、股息率、PE…"
+                  aria-label="搜索财务指标"
+                  className="flex-1 min-w-[220px] rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                />
+                <div className="flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('guide')}
+                    className={`rounded-md px-3 py-1.5 font-medium ${viewMode === 'guide' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-blue-700'}`}
+                  >
+                    分类导览
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    className={`rounded-md px-3 py-1.5 font-medium ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-blue-700'}`}
+                  >
+                    指标清单
+                  </button>
+                </div>
+              </div>
+
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setCategory('')}
                   className={`rounded-full px-3 py-1 text-xs font-medium ${category === '' ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
                 >
-                  全部分类
+                  全部大类
                 </button>
-                {catalog.summary.categories.map((item) => (
+                {(catalog.guides || []).map((guide) => (
                   <button
-                    key={item}
+                    key={guide.category}
                     type="button"
-                    onClick={() => setCategory(category === item ? '' : item)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${category === item ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
+                    onClick={() => setCategory(category === guide.category ? '' : guide.category)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${category === guide.category ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
                   >
-                    {item}
+                    {guide.category} · {guide.title}
+                    <span className="ml-1 opacity-75">{guide.ready}/{guide.total}</span>
                   </button>
                 ))}
               </div>
@@ -189,6 +218,9 @@ export default function AnalysisPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold text-gray-900 sm:text-xl">{selected.label}</h2>
+                    {selected.plain && selected.plain !== selected.description && (
+                      <p className="mt-1 text-sm font-medium text-blue-700">白话：{selected.plain}</p>
+                    )}
                     <p className="mt-1 text-sm text-gray-600">{selected.description}</p>
                     <p className="mt-1 text-xs text-gray-500">计算口径：{selected.formula}</p>
                     <p className="mt-1 text-xs text-gray-400">
@@ -268,37 +300,114 @@ export default function AnalysisPage() {
               </section>
             )}
 
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {visible.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => openMetric(item)}
-                  data-testid={`metric-card-${item.key}`}
-                  className={`rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${
-                    selected?.key === item.key ? 'border-blue-500 bg-blue-50/80' : 'border-blue-100 bg-white/90'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-gray-900">{item.label}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.status === 'ready' ? 'ready bg-green-50 text-green-700' : 'planned bg-gray-100 text-gray-500'}`}>
-                      {statusLabel(item.status)}
-                    </span>
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-xs text-gray-500">{item.formula}</p>
-                  <p className="mt-2 text-[11px] text-gray-400">
-                    {item.category} · {item.unit}
-                    {item.coverage.companies > 0
-                      ? ` · 覆盖 ${item.coverage.companies} 家公司（${item.coverage.latest_year}）`
-                      : ' · 暂无数据'}
+            {showGuide ? (
+              <div className="space-y-5">
+                {sections.map(({ guide, groups }) => (
+                  <section
+                    key={guide.category}
+                    data-testid={`guide-${guide.category}`}
+                    className="rounded-2xl border border-blue-100 bg-white/90 p-5 shadow-sm"
+                  >
+                    <div className="flex flex-wrap items-start gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
+                        {guide.order}
+                      </span>
+                      <div className="flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-lg font-bold text-gray-900">{guide.title}</h2>
+                          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                            {guide.category}
+                          </span>
+                          <span className="text-xs text-gray-500">
+                            可查看 {guide.ready} / {guide.total}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-medium text-blue-700">{guide.question}</p>
+                        <p className="mt-1 text-sm text-gray-600">{guide.intro}</p>
+                        <p className="mt-2 rounded-lg bg-blue-50/80 px-3 py-1.5 text-xs text-gray-600">
+                          <span className="font-semibold text-blue-700">阅读建议：</span>{guide.tip}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 space-y-4 border-t border-blue-100 pt-4">
+                      {groups.map((group) => (
+                        <div key={group.name}>
+                          <div className="mb-2 flex flex-wrap items-baseline gap-2">
+                            <h3 className="text-sm font-semibold text-gray-800">{group.name}</h3>
+                            <span className="text-xs text-gray-500">{group.desc}</span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                            {group.metrics.map((item) => (
+                              <button
+                                key={item.key}
+                                type="button"
+                                onClick={() => openMetric(item)}
+                                data-testid={`metric-card-${item.key}`}
+                                className={`rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-sm ${
+                                  selected?.key === item.key ? 'border-blue-500 bg-blue-50/80' : 'border-blue-100 bg-white'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-sm font-bold text-gray-900">{item.label}</span>
+                                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.status === 'ready' ? 'ready bg-green-50 text-green-700' : 'planned bg-gray-100 text-gray-500'}`}>
+                                    {statusLabel(item.status)}
+                                  </span>
+                                </div>
+                                <p className="mt-1.5 text-xs text-blue-700">{item.plain}</p>
+                                <p className="mt-1.5 text-[11px] text-gray-400">
+                                  {item.coverage.companies > 0
+                                    ? `覆盖 ${item.coverage.companies} 家公司（${item.coverage.latest_year}）`
+                                    : '暂无数据'}
+                                </p>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                {sections.length === 0 && (
+                  <p className="rounded-2xl border border-blue-100 bg-white/90 p-10 text-center text-sm text-gray-500">
+                    未找到匹配的指标，试试更口语的说法（如「赚钱」「借钱」「分红」）或切换分类。
                   </p>
-                </button>
-              ))}
-            </section>
-            {visible.length === 0 && (
-              <p className="rounded-2xl border border-blue-100 bg-white/90 p-10 text-center text-sm text-gray-500">
-                未找到匹配的指标，试试其他关键词或切换分类。
-              </p>
+                )}
+              </div>
+            ) : (
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {visible.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => openMetric(item)}
+                    data-testid={`metric-card-${item.key}`}
+                    className={`rounded-2xl border p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${
+                      selected?.key === item.key ? 'border-blue-500 bg-blue-50/80' : 'border-blue-100 bg-white/90'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-gray-900">{item.label}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.status === 'ready' ? 'ready bg-green-50 text-green-700' : 'planned bg-gray-100 text-gray-500'}`}>
+                        {statusLabel(item.status)}
+                      </span>
+                    </div>
+                    {item.plain && <p className="mt-1.5 text-xs text-blue-700">{item.plain}</p>}
+                    <p className="mt-2 line-clamp-2 text-xs text-gray-500">{item.formula}</p>
+                    <p className="mt-2 text-[11px] text-gray-400">
+                      {item.category} · {item.unit}
+                      {item.coverage.companies > 0
+                        ? ` · 覆盖 ${item.coverage.companies} 家公司（${item.coverage.latest_year}）`
+                        : ' · 暂无数据'}
+                    </p>
+                  </button>
+                ))}
+                {visible.length === 0 && (
+                  <p className="rounded-2xl border border-blue-100 bg-white/90 p-10 text-center text-sm text-gray-500">
+                    未找到匹配的指标，试试其他关键词或切换分类。
+                  </p>
+                )}
+              </section>
             )}
           </>
         )}

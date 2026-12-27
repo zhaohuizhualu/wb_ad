@@ -28,6 +28,7 @@ export {
 } from './analysis'
 export type {
   MetricCoverage, AnalysisMetricDefinition, AnalysisCatalogResponse,
+  GuideGroup, CategoryGuide,
   MetricPoint, MetricSeries, MetricDetailResponse,
   CompanyMetricItem, CompanyMetricsResponse, AnalysisRefreshResponse,
 } from './analysis'

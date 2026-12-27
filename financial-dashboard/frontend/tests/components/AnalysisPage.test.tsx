@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import AnalysisPage from '@/app/analysis/page'
 import * as api from '@/lib/api'
+import type { CategoryGuide } from '@/lib/api'
 
 vi.mock('@/components/analysis/MetricTrendChart', () => ({
   default: ({ series }: { series: unknown[] }) => (
@@ -10,12 +11,38 @@ vi.mock('@/components/analysis/MetricTrendChart', () => ({
   ),
 }))
 
+const guides: CategoryGuide[] = [
+  {
+    order: 1, category: '盈利', title: '赚钱能力强不强',
+    question: '每做 100 元生意能留下多少？',
+    intro: '利润率看生意本身赚不赚，资本回报看投入的效率。',
+    tip: '留意回报是不是靠高杠杆堆出来的',
+    total: 1, ready: 1, planned: 0,
+    groups: [
+      { name: '资本回报', desc: '股东投入资本的回报效率', keys: ['roe'], total: 1, ready: 1 },
+    ],
+  },
+  {
+    order: 2, category: '估值', title: '现在贵不贵',
+    question: '按当前价格买入，是便宜还是贵？',
+    intro: '看市值相对盈利与企业价值的倍数，判断估值高低。',
+    tip: '估值要和自身历史及同行比',
+    total: 2, ready: 1, planned: 1,
+    groups: [
+      { name: '常用倍数', desc: '市值相对盈利的倍数', keys: ['pe_ttm'], total: 1, ready: 1 },
+      { name: '整体价值', desc: '整个公司的收购代价', keys: ['ev_ebitda'], total: 1, ready: 0 },
+    ],
+  },
+]
+
 const catalog: api.AnalysisCatalogResponse = {
   summary: { total: 3, ready: 2, planned: 1, categories: ['盈利', '估值'] },
+  guides,
   metrics: [
     {
       key: 'roe', label: '净资产收益率', aliases: ['ROE'],
       description: '股东投入资本的年度回报率',
+      plain: '股东每投 100 元一年赚回多少',
       formula: '归母净利润 ÷ 平均归母净资产 × 100%',
       unit: 'percent', category: '盈利', markets: [],
       status: 'ready', source: '东财主指标', reason: '',
@@ -23,14 +50,16 @@ const catalog: api.AnalysisCatalogResponse = {
     },
     {
       key: 'pe_ttm', label: '市盈率 TTM', aliases: ['PE'],
-      description: '滚动市盈率', formula: '总市值 ÷ TTM归母净利润',
+      description: '滚动市盈率', plain: '多少年利润才抵得上市值',
+      formula: '总市值 ÷ TTM归母净利润',
       unit: '倍', category: '估值', markets: ['港股'],
       status: 'ready', source: '东财港股主指标', reason: '',
       coverage: { companies: 1, latest_year: 2025 },
     },
     {
       key: 'ev_ebitda', label: 'EV/EBITDA', aliases: [],
-      description: '企业价值倍数', formula: '企业价值 ÷ EBITDA',
+      description: '企业价值倍数', plain: '整体收购代价是几年经营利润',
+      formula: '企业价值 ÷ EBITDA',
       unit: '倍', category: '估值', markets: [],
       status: 'planned', source: '', reason: '依赖 EV 与 EBITDA',
       coverage: { companies: 0, latest_year: null },
@@ -107,5 +136,45 @@ describe('AnalysisPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /刷新指标数据/ }))
     await waitFor(() => expect(api.refreshAnalysisMetrics).toHaveBeenCalled())
     expect(await screen.findByText(/已刷新 12 家公司/)).toBeTruthy()
+  })
+
+  it('默认展示分类导览：通俗标题、回答的问题、介绍、阅读建议与子分组', async () => {
+    render(<AnalysisPage />)
+    expect(await screen.findByText('赚钱能力强不强')).toBeTruthy()
+    expect(screen.getByText('每做 100 元生意能留下多少？')).toBeTruthy()
+    expect(screen.getByText(/利润率看生意本身赚不赚/)).toBeTruthy()
+    expect(screen.getByText(/留意回报是不是靠高杠杆堆出来的/)).toBeTruthy()
+    expect(screen.getByText('资本回报')).toBeTruthy()
+    expect(screen.getByText('股东投入资本的回报效率')).toBeTruthy()
+    expect(screen.getByText('股东每投 100 元一年赚回多少')).toBeTruthy()
+  })
+
+  it('点击分类胶囊只看该类导览，再点一次恢复全部', async () => {
+    render(<AnalysisPage />)
+    await screen.findByText('赚钱能力强不强')
+    fireEvent.click(screen.getByRole('button', { name: /估值 · 现在贵不贵/ }))
+    expect(screen.queryByText('赚钱能力强不强')).toBeNull()
+    expect(screen.getByText('现在贵不贵')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /估值 · 现在贵不贵/ }))
+    expect(screen.getByText('赚钱能力强不强')).toBeTruthy()
+  })
+
+  it('口语关键词可命中白话解读并只保留相关导览分组', async () => {
+    render(<AnalysisPage />)
+    await screen.findByText('赚钱能力强不强')
+    fireEvent.change(screen.getByPlaceholderText(/搜索财务指标/), {
+      target: { value: '多少年利润' },
+    })
+    expect(screen.queryByText('净资产收益率')).toBeNull()
+    expect(screen.getByText('市盈率 TTM')).toBeTruthy()
+    expect(screen.getByText('现在贵不贵')).toBeTruthy()
+    expect(screen.queryByText('赚钱能力强不强')).toBeNull()
+  })
+
+  it('指标详情优先展示一句白话解读', async () => {
+    render(<AnalysisPage />)
+    fireEvent.click(await screen.findByText('净资产收益率'))
+    expect(await screen.findByText(/白话：股东每投 100 元一年赚回多少/)).toBeTruthy()
+    expect(screen.getAllByText(/归母净利润 ÷ 平均归母净资产/).length).toBeGreaterThan(0)
   })
 })

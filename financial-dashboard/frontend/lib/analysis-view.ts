@@ -13,7 +13,7 @@ const YI_UNIT: Record<string, string> = {
 export const statusLabel = (status: string): string =>
   status === 'ready' ? '可查看' : '待接入'
 
-/** 目录客户端即时过滤：名称、别名、key、公式与说明任一命中即可。 */
+/** 目录客户端即时过滤：名称、别名、key、公式、专业说明与白话解读任一命中即可。 */
 export function filterCatalogMetrics(
   metrics: AnalysisMetricDefinition[],
   query = '',
@@ -27,6 +27,7 @@ export function filterCatalogMetrics(
     if (!q) return true
     const haystack = [
       metric.key, metric.label, metric.formula, metric.description,
+      metric.plain || '',
       ...(metric.aliases || []),
     ].join(' ').toLowerCase()
     return haystack.includes(q)
