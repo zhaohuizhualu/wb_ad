@@ -44,7 +44,15 @@ const server = http.createServer((req, res) => {
       },
     },
     (proxyRes) => {
-      res.writeHead(proxyRes.statusCode || 502, proxyRes.headers)
+      const headers = { ...proxyRes.headers }
+      // HTML 一律禁止缓存：Next.js 对静态预渲染页面强制下发
+      // s-maxage=31536000（自定义 headers 会被覆盖），重新部署后浏览器
+      // 沿用旧 HTML + 旧 chunk 会调用已不存在的 API，导致交互失效。
+      // 带内容哈希的静态资源（JS/CSS/图片）不受影响，保持长缓存。
+      if (String(headers['content-type'] || '').includes('text/html')) {
+        headers['cache-control'] = 'no-store'
+      }
+      res.writeHead(proxyRes.statusCode || 502, headers)
       proxyRes.pipe(res)
     }
   )
