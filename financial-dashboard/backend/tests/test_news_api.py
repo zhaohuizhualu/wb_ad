@@ -39,6 +39,14 @@ def test_empty_name_rejected(client):
     assert resp.status_code == 400
 
 
+def test_update_invalid_kind_returns_400_with_kind_in_detail(client):
+    """回归：update_source 曾把 data["kind"] 误写成 data[kind]（NameError → 500）。"""
+    sid = client.post(f"{BASE}/sources", json=_source()).json()["id"]
+    resp = client.put(f"{BASE}/sources/{sid}", json={"kind": "非法类型"})
+    assert resp.status_code == 400
+    assert "非法类型" in resp.json()["detail"]
+
+
 def test_refresh_dedupes_and_serves_items(client):
     sid = client.post(f"{BASE}/sources", json=_source(rss_url="https://feed.example/rss")).json()["id"]
     rows = [
@@ -86,6 +94,7 @@ def test_disabled_source_is_skipped(client):
 
 
 def test_status_reports_search_disabled_on_fresh_db(client, monkeypatch):
+    monkeypatch.delenv("BOCHA_API_KEY", raising=False)
     monkeypatch.delenv("SERPER_API_KEY", raising=False)
     status = client.get(f"{BASE}/status").json()
     assert status == {
@@ -109,3 +118,10 @@ def test_status_reports_search_enabled_and_item_count(client, monkeypatch):
     assert status["search_enabled"] is True
     assert status["item_count"] == 2
     assert status["last_fetched_at"]
+
+
+def test_status_reports_search_enabled_with_bocha_key(client, monkeypatch):
+    monkeypatch.setenv("BOCHA_API_KEY", "sk-test")
+    monkeypatch.delenv("SERPER_API_KEY", raising=False)
+    status = client.get(f"{BASE}/status").json()
+    assert status["search_enabled"] is True

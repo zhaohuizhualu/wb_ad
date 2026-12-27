@@ -1,7 +1,7 @@
 """金融资讯用例编排：来源管理 + 双引擎抓取 + 去重入库。"""
 from app.domain.errors import InvalidRequestError, NotFoundError
 from app.domain.news import VALID_KINDS, normalize_item, sort_items, unique_items
-from app.infra.news_sources import fetch_rss, search_serper, serper_api_key
+from app.infra.news_sources import fetch_rss, search_enabled, search_web
 from app.repositories.news import NewsRepository
 
 SOURCE_FIELDS = ("id", "name", "kind", "rss_url", "enabled", "last_fetched_at", "created_at")
@@ -9,11 +9,11 @@ ITEM_FIELDS = ("id", "source_id", "title", "url", "summary", "published_at", "fe
 
 
 def fetch_for_source(source) -> list[dict]:
-    """按来源配置抓取：RSS 优先，再补 Serper 全网搜索。"""
+    """按来源配置抓取：RSS 优先，再补全网搜索（博查 / Serper）。"""
     rows = []
     if source.rss_url:
         rows.extend(fetch_rss(source.rss_url))
-    rows.extend(search_serper(source.name, serper_api_key()))
+    rows.extend(search_web(source.name))
     return sort_items(unique_items(
         normalize_item(row, source.id) for row in rows if row.get("title") and row.get("url")
     ))
@@ -75,7 +75,7 @@ class NewsService:
     def status(self) -> dict:
         """资讯服务可观测状态：全网搜索是否可用、已入库条数、最近抓取时间。"""
         return {
-            "search_enabled": bool(serper_api_key()),
+            "search_enabled": search_enabled(),
             "item_count": self.repo.count_items(),
             "last_fetched_at": self.repo.last_fetched_at(),
         }
