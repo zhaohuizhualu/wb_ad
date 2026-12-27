@@ -4,27 +4,25 @@ import type {
   ScreenerResponse,
 } from './types'
 
-export const screenStocks = async (params: {
+export interface ScreenerParams {
   market: string
   start_year: number
   end_year?: number
-  gross_margin_min?: string | number
-  net_margin_min?: string | number
-  revenue_yoy_min?: string | number
-}): Promise<ScreenerResponse> => {
+  /** 其余键为可选条件阈值参数（如 gross_margin_min、roe_min），与后端同名 */
+  [key: string]: string | number | undefined
+}
+
+export const screenStocks = async (params: ScreenerParams): Promise<ScreenerResponse> => {
   const query = new URLSearchParams()
   query.set('market', params.market)
   query.set('start_year', String(params.start_year))
   // 用存在性判断而非真值判断：数字 0 是合法阈值（毛利率 ≥0），
   // 用 if (value) 会因 0 为 falsy 而丢弃，而字符串 '0' 又会被下发——
   // 同一意图因类型不同行为不一致（ADR 0006 缺陷 4）。
-  const setIfPresent = (key: string, value: string | number | undefined) => {
+  for (const [key, value] of Object.entries(params)) {
+    if (key === 'market' || key === 'start_year') continue
     if (value !== undefined && value !== '') query.set(key, String(value))
   }
-  setIfPresent('end_year', params.end_year)
-  setIfPresent('gross_margin_min', params.gross_margin_min)
-  setIfPresent('net_margin_min', params.net_margin_min)
-  setIfPresent('revenue_yoy_min', params.revenue_yoy_min)
 
   // A-share fetches full market data (5000+ stocks x N years), can take several minutes
   const controller = new AbortController()

@@ -150,6 +150,8 @@ export interface ScreenerResult {
   avg_gross_margin: number | null
   avg_net_margin: number | null
   avg_revenue_yoy: number | null
+  /** 全部可选条件的聚合值（均值/最新值），键与条件字段的 metric 对应 */
+  metrics?: Record<string, number | null>
 }
 
 export interface ScreenerResponse {

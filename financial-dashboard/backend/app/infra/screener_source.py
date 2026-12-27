@@ -19,7 +19,8 @@ MAX_WORKERS = 30
 DATA_URL = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
 COLUMNS = (
     "SECUCODE,SECURITY_NAME_ABBR,XSMLL,YSTZ,SJLTZ,"
-    "TOTAL_OPERATE_INCOME,PARENT_NETPROFIT"
+    "TOTAL_OPERATE_INCOME,PARENT_NETPROFIT,"
+    "WEIGHTAVG_ROE,BASIC_EPS,MGJYXJJE,ZXGXL"
 )
 
 _session = None
@@ -157,5 +158,11 @@ def group_by_company(year_items: dict) -> dict:
                 "gross_margin": num(item.get("XSMLL")),
                 "net_margin": net_margin,
                 "revenue_yoy": num(item.get("YSTZ")),
+                # 以下为「条件筛选」可选指标：东财同接口直接给出，缺失/占位符归为 None
+                "net_profit_yoy": num(item.get("SJLTZ")),
+                "roe": num(item.get("WEIGHTAVG_ROE")),
+                "eps": num(item.get("BASIC_EPS")),
+                "ocf_per_share": num(item.get("MGJYXJJE")),
+                "dividend_yield": num(item.get("ZXGXL")),
             }
     return grouped

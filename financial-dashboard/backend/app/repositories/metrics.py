@@ -2,7 +2,7 @@
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
-from app.models.models import Company, CoreMetric
+from app.models.models import Company, CompanyMetricValue, CoreMetric
 
 
 class MetricsRepository:
@@ -72,7 +72,7 @@ class MetricsRepository:
         )
 
     def screener_rows(self, suffixes: tuple, start_year: int, end_year: int) -> list:
-        """筛选用的宽表：公司 + 年度毛利率/净利率/营收增速。"""
+        """筛选用的宽表：公司 + 年度毛利率/净利率/营收增速/净利增速。"""
         code_filters = [Company.code.endswith(suffix) for suffix in suffixes]
         return (
             self.db.query(
@@ -84,12 +84,37 @@ class MetricsRepository:
                 CoreMetric.gross_margin,
                 CoreMetric.net_margin,
                 CoreMetric.revenue_yoy,
+                CoreMetric.net_profit_yoy,
             )
             .join(Company, Company.id == CoreMetric.company_id)
             .filter(and_(
                 CoreMetric.report_type == "annual",
                 CoreMetric.report_year >= start_year,
                 CoreMetric.report_year <= end_year,
+                or_(*code_filters),
+            ))
+            .all()
+        )
+
+    def screener_extra_metrics(self, suffixes: tuple, start_year: int, end_year: int,
+                               metric_keys) -> list:
+        """筛选补充指标：从全站指标值表按公司/年度取（ROE、每股指标、股息率等）。
+
+        返回 (company_id, metric_key, report_year, value) 四元组列表。
+        """
+        code_filters = [Company.code.endswith(suffix) for suffix in suffixes]
+        return (
+            self.db.query(
+                CompanyMetricValue.company_id,
+                CompanyMetricValue.metric_key,
+                CompanyMetricValue.report_year,
+                CompanyMetricValue.value,
+            )
+            .join(Company, Company.id == CompanyMetricValue.company_id)
+            .filter(and_(
+                CompanyMetricValue.report_year >= start_year,
+                CompanyMetricValue.report_year <= end_year,
+                CompanyMetricValue.metric_key.in_(list(metric_keys)),
                 or_(*code_filters),
             ))
             .all()
