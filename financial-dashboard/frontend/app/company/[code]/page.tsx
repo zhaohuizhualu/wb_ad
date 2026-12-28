@@ -8,6 +8,8 @@ import AnnualMarginChart from '@/components/company/AnnualMarginChart'
 import DividendYieldChart from '@/components/company/DividendYieldChart'
 import DividendAmountChart from '@/components/company/DividendAmountChart'
 import MetricCenter from '@/components/company/MetricCenter'
+import ExtraMetricSection from '@/components/company/ExtraMetricSection'
+import QualityTrendChart from '@/components/company/QualityTrendChart'
 import AnnualMetricsTable from '@/components/company/AnnualMetricsTable'
 import AnnualRevenueChart from '@/components/company/AnnualRevenueChart'
 import BusinessUpdatesSection from '@/components/company/BusinessUpdatesSection'
@@ -28,6 +30,7 @@ import {
   prepareDividendChart,
 } from '@/lib/dividend-view'
 import { formatCurrencyName } from '@/lib/format'
+import { useCompanyAnalysis } from '@/lib/hooks/useCompanyAnalysis'
 import { useCompanyDetail } from '@/lib/hooks/useCompanyDetail'
 import { useCompanyMetrics } from '@/lib/hooks/useCompanyMetrics'
 import { useDividendYield } from '@/lib/hooks/useDividendYield'
@@ -57,6 +60,9 @@ export default function CompanyDetail({
     refreshMsg,
     handleRefresh,
   } = useCompanyDetail(code)
+
+  // 全站指标库的年度/季度序列：季度失败不影响年度选择与展示。
+  const analysis = useCompanyAnalysis(code)
 
   // 扩展指标按公司按需加载：股息类指标只有在该公司主动选中后才请求数据，
   // 且失败/无数据只影响对应图表，不拖垮公司详情页主流程。
@@ -154,7 +160,7 @@ export default function CompanyDetail({
           onRemove={metricConfig.removeMetric}
         />
 
-        <AnnualRevenueChart metrics={metrics} currency={currency} />
+        <AnnualRevenueChart metrics={metrics} quarterly={quarterly} currency={currency} />
         {dividendChart && <DividendYieldChart data={dividendChart} />}
         {selectedMetrics.includes('dividend_yield') && !dividendChart && (
           <div
@@ -173,8 +179,15 @@ export default function CompanyDetail({
             {dividendLoading ? '分红总额数据加载中...' : '暂无可展示的分红总额数据'}
           </div>
         )}
-        <AnnualMarginChart metrics={metrics} />
-        {hasAnyYoy(metrics) && <AnnualGrowthChart metrics={metrics} />}
+        <AnnualMarginChart metrics={metrics} quarterly={quarterly} />
+        {hasAnyYoy(metrics) && <AnnualGrowthChart metrics={metrics} quarterly={quarterly} />}
+        <QualityTrendChart annual={analysis.annual} quarterly={analysis.quarterly} />
+        <ExtraMetricSection
+          annual={analysis.annual}
+          quarterly={analysis.quarterly}
+          currency={currency}
+          loading={analysis.loading}
+        />
         <AnnualMetricsTable metrics={metrics} currency={currency} />
 
         {quarterly.length > 0 ? (

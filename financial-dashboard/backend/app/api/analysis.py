@@ -1,5 +1,5 @@
 """全站财务分析 API：仅声明 HTTP 契约，业务在 services/analysis.py。"""
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -37,10 +37,13 @@ def analysis_metric(
 @router.get("/analysis/company/{code}")
 def analysis_company(
     code: str,
+    period: str = Query("annual"),
     service: AnalysisService = Depends(get_service),
 ):
-    """某公司的全部可用指标与历年值。"""
-    return service.company_metrics(code)
+    """某公司的全部可用指标；period=annual（历年）或 quarterly（季度/半年度）。"""
+    if period not in ("annual", "quarterly"):
+        raise HTTPException(status_code=400, detail="period 仅支持 annual 或 quarterly")
+    return service.company_metrics(code, period)
 
 
 @router.post("/analysis/refresh")

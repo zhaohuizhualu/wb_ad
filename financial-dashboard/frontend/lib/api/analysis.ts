@@ -57,6 +57,8 @@ export interface AnalysisCatalogResponse {
 export interface MetricPoint {
   year: number
   value: number
+  /** 季度/半年度视图的横轴标签，如 2024Q1 / 2024H1；年度视图省略。 */
+  label?: string
 }
 
 export interface MetricSeries {
@@ -83,6 +85,8 @@ export interface CompanyMetricItem {
   points: MetricPoint[]
   latest_year: number
   latest: number
+  /** 季度视图的披露粒度：quarter 或 half_year。 */
+  period_type?: string
 }
 
 export interface CompanyMetricsResponse {
@@ -119,9 +123,14 @@ export const getAnalysisMetric = (key: string, code?: string) =>
     `/analysis/metric/${encodeURIComponent(key)}${code ? `?code=${encodeURIComponent(code)}` : ''}`
   )
 
-/** 某公司全部可用指标。 */
-export const getAnalysisCompany = (code: string) =>
-  request<CompanyMetricsResponse>(`/analysis/company/${encodeURIComponent(code)}`)
+/** 某公司全部可用指标；period=quarterly 返回季度/半年度序列。 */
+export const getAnalysisCompany = (
+  code: string,
+  period: 'annual' | 'quarterly' = 'annual'
+) =>
+  request<CompanyMetricsResponse>(
+    `/analysis/company/${encodeURIComponent(code)}?period=${period}`
+  )
 
 /** 刷新全站（或指定公司）指标值。 */
 export const refreshAnalysisMetrics = (code?: string) =>

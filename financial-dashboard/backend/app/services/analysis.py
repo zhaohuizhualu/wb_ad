@@ -4,9 +4,14 @@ from loguru import logger
 from app.domain.analysis_catalog import (
     guides, metric_by_key, search_metrics, summary,
 )
+from app.domain.analysis_quarter import (
+    core_quarter_rows, group_quarter_points, merge_quarter_rows,
+)
 from app.domain.errors import NotFoundError
 from app.domain.securities import detect_market
-from app.infra.analysis_source import fetch_company_metric_values
+from app.infra.analysis_source import (
+    fetch_company_metric_values, fetch_company_quarterly_metric_values,
+)
 from app.models.models import CoreMetric
 from app.repositories.analysis import AnalysisRepository
 from app.repositories.company import CompanyRepository
@@ -138,18 +143,39 @@ class AnalysisService:
         series.sort(key=lambda row: (-row["latest"], row["code"]))
         return {"metric": metric, "unit": metric["unit"], "series": series}
 
-    def company_metrics(self, code: str) -> dict:
+    def _quarterly_points(self, company) -> dict:
+        """季度序列：本地单季核心指标优先，其余用东财季度披露行补齐。"""
+        records = self.db.query(CoreMetric).filter(
+            CoreMetric.company_id == company.id,
+            CoreMetric.report_type != "annual",
+        ).all()
+        core_rows = core_quarter_rows(records)
+        core_keys = {row["metric_key"] for row in core_rows}
+        eastmoney_rows = [
+            row for row in fetch_company_quarterly_metric_values(company.code)
+            if row["metric_key"] not in core_keys
+        ]
+        return group_quarter_points(merge_quarter_rows(core_rows, eastmoney_rows))
+
+    def company_metrics(self, code: str, period: str = "annual") -> dict:
         company = self.companies.get_by_code(code)
         if company is None:
             raise NotFoundError("公司不存在")
 
-        grouped = _group_points(self.repo.by_company(company.id))
+        if period == "quarterly":
+            grouped = {
+                (company.id, key): points
+                for key, points in self._quarterly_points(company).items()
+            }
+        else:
+            grouped = _group_points(self.repo.by_company(company.id))
+
         metrics = []
         for (_, key), points in grouped.items():
             definition = metric_by_key(key)
             if definition is None:
                 continue
-            metrics.append({
+            item = {
                 "key": key,
                 "label": definition["label"],
                 "category": definition["category"],
@@ -158,9 +184,19 @@ class AnalysisService:
                 "points": points,
                 "latest_year": points[-1]["year"],
                 "latest": points[-1]["value"],
-            })
+            }
+            if period == "quarterly":
+                item["period_type"] = (
+                    "half_year"
+                    if any("H" in str(point["label"]) for point in points)
+                    else "quarter"
+                )
+            metrics.append(item)
         metrics.sort(key=lambda m: (m["category"], m["key"]))
-        return {"code": company.code, "name": company.name, "metrics": metrics}
+        return {
+            "code": company.code, "name": company.name,
+            "period": period, "metrics": metrics,
+        }
 
     def refresh(self, code: str = None) -> dict:
         if code:
