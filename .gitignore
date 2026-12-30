@@ -55,3 +55,12 @@ yarn-error.log*
 /posts/
 # 部署标记：server_update.sh 成功部署后写入，不入库
 .last-deployed
+# 视频文件：体积大且不可压缩，禁止入库
+# 视频只存本地 + 通过 deploy/upload.sh rsync 上服务器（与 db.sqlite3 同通道）
+# server_update.sh 会同步 content/videos -> frontend/public/videos 供 Next.js 播放
+**/*.mp4
+**/*.mov
+**/*.avi
+**/*.mkv
+blog/content/videos/
+blog/frontend/public/videos/
