@@ -507,15 +507,17 @@ export default function PortfolioPage() {
           <div data-testid="tab-panel-analysis" className="mt-5 space-y-6">
             <YtdComparePanel />
             <DecisionLogPanel portfolioItems={items} />
-            {/* ===== 账户收益 ===== */}
-            <AccountProfitPanel />
           </div>
         )}
 
         {/* ===== 投资笔记 ===== */}
         {activeTab === 'notes' && (
-          <div data-testid="tab-panel-notes" className="mt-5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
-            <InvestmentNotesPanel stockOptions={noteStockOptions} />
+          <div className="mt-5 space-y-6">
+            <div data-testid="tab-panel-notes" className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
+              <InvestmentNotesPanel stockOptions={noteStockOptions} />
+            </div>
+            {/* ===== 账户收益 ===== */}
+            <AccountProfitPanel />
           </div>
         )}
       </div>
