@@ -325,6 +325,26 @@ export interface ClosedOption {
   annualized: number | null
 }
 
+// ---------- Account Profit Types ----------
+
+export interface AccountProfit {
+  id: number
+  year: number
+  account: string
+  profit: number
+  currency: 'CNY' | 'USD' | 'HKD'
+  notes: string | null
+  /** 自动计算：profit × 当时汇率折算的人民币金额；汇率缺失时为 null */
+  profit_cny: number | null
+}
+
+export interface AccountProfitListResponse {
+  items: AccountProfit[]
+  /** 全部记录折算人民币后的合计 */
+  total_cny: number
+  rates: { CNY: number; USD: number; HKD: number }
+}
+
 // ---------- Dividend Yield History Types ----------
 
 export interface DividendYearPoint {

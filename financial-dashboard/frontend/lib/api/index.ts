@@ -12,6 +12,7 @@ export { getPortfolio, addPortfolioItem, updatePortfolioItem, deletePortfolioIte
 export { getValuation, getYtdCompare, getLookThrough, getDividendYieldHistory } from './valuation'
 export { getDecisionLogs, addDecisionLog, updateDecisionLog, deleteDecisionLog } from './decisionLogs'
 export { getDividends, addDividend, updateDividend, deleteDividend } from './dividends'
+export { getAccountProfits, addAccountProfit, updateAccountProfit, deleteAccountProfit } from './accountProfits'
 export { getClosedStocks, addClosedStock, updateClosedStock, deleteClosedStock, getClosedOptions, addClosedOption, updateClosedOption, deleteClosedOption } from './closed'
 export { screenStocks } from './screener'
 export {

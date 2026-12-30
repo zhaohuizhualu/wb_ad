@@ -68,6 +68,10 @@ EXPECTED_ROUTES = {
     "GET /api/analysis/metric/{key}",
     "GET /api/analysis/company/{code}",
     "POST /api/analysis/refresh",
+    "GET /api/account-profits",
+    "POST /api/account-profits",
+    "PUT /api/account-profits/{item_id}",
+    "DELETE /api/account-profits/{item_id}",
 }
 
 

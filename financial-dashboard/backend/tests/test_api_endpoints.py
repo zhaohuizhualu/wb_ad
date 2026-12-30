@@ -224,6 +224,82 @@ def test_dividend_crud_and_total(client):
     assert client.delete(f"/api/dividends/{item_id}").status_code == 200
 
 
+# ---------------------------------------------------------------- 账户收益
+
+
+def test_account_profit_crud_and_cny_total(client, monkeypatch):
+    """三条不同币种记录 → 折人民币合计；更新/删除/校验全链路。"""
+    # 汇率抓取是外部 HTTP，测试固定汇率（与 test_fx.py 同思路）
+    monkeypatch.setattr(
+        "app.services.account_profit.get_exchange_rates",
+        lambda: {"CNY": 1.0, "USD": 7.2, "HKD": 0.9},
+    )
+
+    created = client.post(
+        "/api/account-profits",
+        json={"year": 2026, "account": "A股账户", "profit": 10000, "currency": "CNY"},
+    )
+    assert created.status_code == 200
+    item_id = created.json()["id"]
+
+    assert client.post(
+        "/api/account-profits",
+        json={"year": 2026, "account": "美股账户", "profit": 500, "currency": "USD"},
+    ).status_code == 200
+    assert client.post(
+        "/api/account-profits",
+        json={"year": 2025, "account": "港股账户", "profit": -200, "currency": "HKD"},
+    ).status_code == 200
+
+    data = client.get("/api/account-profits").json()
+    # 列表按年度倒序：2026 两条在前
+    assert [i["year"] for i in data["items"]][:2] == [2026, 2026]
+    # 合计 = 10000 + 500×7.2 - 200×0.9 = 13420
+    assert data["total_cny"] == pytest.approx(13420.0)
+    usd = next(i for i in data["items"] if i["currency"] == "USD")
+    assert usd["profit_cny"] == pytest.approx(3600.0)
+
+    # 按年度过滤
+    only_2025 = client.get("/api/account-profits", params={"year": 2025}).json()
+    assert len(only_2025["items"]) == 1
+    assert only_2025["items"][0]["account"] == "港股账户"
+
+    # 更新
+    assert client.put(
+        f"/api/account-profits/{item_id}", json={"profit": 12000}
+    ).status_code == 200
+    data = client.get("/api/account-profits").json()
+    cny = next(i for i in data["items"] if i["currency"] == "CNY")
+    assert cny["profit"] == 12000
+    assert data["total_cny"] == pytest.approx(15420.0)
+
+    # 删除
+    assert client.delete(f"/api/account-profits/{item_id}").status_code == 200
+    assert client.delete(f"/api/account-profits/{item_id}").status_code == 404
+
+
+def test_account_profit_currency_and_year_validation(client):
+    """币种与年度的非法值必须 400，而不是静默落库。"""
+    assert client.post(
+        "/api/account-profits",
+        json={"year": 2026, "account": "测试", "profit": 1, "currency": "EUR"},
+    ).status_code == 400
+    assert client.post(
+        "/api/account-profits",
+        json={"year": 1899, "account": "测试", "profit": 1, "currency": "CNY"},
+    ).status_code == 400
+    # 币种大小写归一
+    created = client.post(
+        "/api/account-profits",
+        json={"year": 2026, "account": "测试", "profit": 1, "currency": "usd"},
+    )
+    assert created.status_code == 200
+    item_id = created.json()["id"]
+    row = client.get("/api/account-profits").json()["items"][0]
+    assert row["currency"] == "USD"
+    assert client.delete(f"/api/account-profits/{item_id}").status_code == 200
+
+
 # ---------------------------------------------------------------- 决策日志
 
 

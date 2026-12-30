@@ -23,6 +23,7 @@ import {
 import YtdComparePanel from '@/components/YtdComparePanel'
 import DecisionLogPanel from '@/components/DecisionLogPanel'
 import DividendPanel from '@/components/DividendPanel'
+import AccountProfitPanel from '@/components/AccountProfitPanel'
 import { getDividends, Dividend } from '@/lib/api'
 import { MARKET_OPTIONS } from '@/lib/portfolio-format'
 import {
@@ -506,6 +507,8 @@ export default function PortfolioPage() {
           <div data-testid="tab-panel-analysis" className="mt-5 space-y-6">
             <YtdComparePanel />
             <DecisionLogPanel portfolioItems={items} />
+            {/* ===== 账户收益 ===== */}
+            <AccountProfitPanel />
           </div>
         )}
 

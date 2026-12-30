@@ -47,6 +47,11 @@ const FUNCTION_NAMES = [
   'addDividend',
   'updateDividend',
   'deleteDividend',
+  // account profits
+  'getAccountProfits',
+  'addAccountProfit',
+  'updateAccountProfit',
+  'deleteAccountProfit',
   // closed
   'getClosedStocks',
   'addClosedStock',

@@ -191,6 +191,27 @@ class Dividend(Base):
     created_at = Column(DateTime, server_default=func.now())
 
 
+class AccountProfit(Base):
+    """账户年度收益（手动录入）。
+
+    与 portfolio/closed_* 等按标的记录的表不同，这里是「账户级」的
+    年度盈亏快照：年度 + 账户名 + 金额 + 币种。不挂在任何标的上，
+    也不做自动计算——就是用户自己核对券商账单后敲进去的数。
+    """
+
+    __tablename__ = "account_profits"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    year = Column(Integer, nullable=False)
+    account = Column(String, nullable=False)
+    profit = Column(Float, nullable=False, server_default=text("0"))
+    currency = Column(String, nullable=False, server_default="CNY")
+    notes = Column(Text)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now())
+
+
 class DecisionLog(Base):
     """投资决策日志。"""
 
