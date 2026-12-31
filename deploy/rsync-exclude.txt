@@ -5,6 +5,8 @@ venv/
 node_modules/
 .next/
 __pycache__/
+.pytest_cache/
+next-env.d.ts
 financial-dashboard/backend/data/
 blog/content/videos/
 blog/frontend/public/videos/

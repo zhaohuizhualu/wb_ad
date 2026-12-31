@@ -43,7 +43,7 @@ while IFS= read -r f; do
   [ -n "${EXPECTED[$rel]}" ] || { echo "  ✗ 多余文件: $rel"; FAILED=1; }
 done < <(
   find . -type d \( \
-      -name .git -o -name venv -o -name node_modules -o -name .next -o -name __pycache__ \
+      -name .git -o -name venv -o -name node_modules -o -name .next -o -name __pycache__ -o -name .pytest_cache \
       -o -path './financial-dashboard/backend/data' \
       -o -path './blog/content/videos' \
       -o -path './blog/frontend/public/videos' \
@@ -53,6 +53,7 @@ done < <(
       ! -name 'preflight-baseline.txt' \
       ! -name 'server_preflight.sh' \
       ! -name 'rsync-exclude.txt' \
+      ! -name 'next-env.d.ts' \
       ! -name '.env*' \
       ! -name '*.tsbuildinfo' \
       ! -name '*.log' \
