@@ -1,0 +1,19 @@
+# rsync 发布时的服务器保护清单（这些路径不受 --delete 影响）
+# 服务器上的运行时状态：依赖、构建产物、数据库、视频、部署标记
+.git/
+venv/
+node_modules/
+.next/
+__pycache__/
+financial-dashboard/backend/data/
+blog/content/videos/
+blog/frontend/public/videos/
+.last-deployed
+.env
+.env.*
+*.tsbuildinfo
+*.log
+*.sqlite3
+*.sqlite3.bak
+.DS_Store
+deploy/manifest.txt

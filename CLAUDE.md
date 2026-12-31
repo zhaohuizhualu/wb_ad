@@ -1,0 +1,42 @@
+# wb_ad 仓库规范
+
+## 部署与发布（2026-12-31 起）
+
+**服务器不部署化 git 拉取**：受 GFW 干扰（第三方镜像 ghfast.top 已死过一次），
+服务器 `/opt/wb_ad` 不再从 GitHub pull。git 只做版本管理（推 GitHub），
+发布走本地一键脚本：
+
+```bash
+./deploy/release.sh   # 测试 → 导出干净源码 → rsync 上服务器 → 远端构建重启 → 健康检查
+./deploy/upload.sh    # 仅同步运行时数据（db.sqlite3）与视频，不发布代码
+```
+
+- `deploy/server_preflight.sh`：发布前校验服务器工作区与清单一致，
+  **清单外的文件/被改动的源码会中止发布**——防止 rsync --delete 静默删掉服务器上的工作。
+- `deploy/server_apply.sh`：服务器侧应用脚本（依赖/构建/重启/健康检查/标记）。
+- wb-auto-update 定时器已禁用：发布是显式操作，不再是「push 即自动部署」。
+
+## 视频红线
+
+- **视频（mp4/mov/avi/mkv/webm）禁止入 git**（`.gitignore` 有规则 + pre-commit hook 双保险）。
+- ai-news 视频放本地 `blog/content/videos/`，用 `./deploy/upload.sh` 或 `./deploy/release.sh` 上传。
+- 历史教训：视频入库半年仓库膨胀到 57MB，被迫 filter-repo 清洗历史并强推。
+
+## 服务器纪律
+
+- **生产目录 `/opt/wb_ad` 禁止直接开发或改代码**。曾在服务器上直接写 daily-picks
+  WIP 代码（未提交未记录），导致构建随机失败、排查半天。
+- 需要在服务器上试验的东西：先在本地写，走 git + release.sh。
+- 遗留 WIP 备份：`~/weibo/wb_ad_local_backups/daily_picks_server_20261231/`（含 ADR 0027）。
+
+## 冲突解决规范（给 AI 助手）
+
+解决 rebase/merge 冲突时，涉及 **UI 位置、产品语义、用户可见行为** 的取舍，
+**先问用户、再动手**，不要按语义自行判断——曾把「账户收益」面板放进【分析】
+标签页，用户预期是【笔记】，白跑一轮完整发布。
+
+## 环境备忘
+
+- 本地代理 127.0.0.1:7890（SSH 走 GitHub 已配 `~/.ssh/config` ProxyCommand）。
+- 服务器：ubuntu@119.45.220.74，/opt/wb_ad，sudo 免密；更新锁 /run/wb-update.lock 属 root。
+- 新 clone 后执行：`git config core.hooksPath .githooks`（启用大文件防护 hook）。

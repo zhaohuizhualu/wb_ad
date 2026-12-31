@@ -1,0 +1,37 @@
+#!/bin/bash
+# ============================================================
+# 大文件防护：拒绝把大文件/视频提交进 git
+# 背景：ai-news 日更视频曾随 git 入库，半年膨胀 57MB，历史清洗代价大。
+# 规则：视频后缀一律拒绝；其他单文件 > 5MB 拒绝。
+# 确需强制提交：git commit --no-verify（请三思）
+# 启用方式（新 clone 后执行一次）：git config core.hooksPath .githooks
+# ============================================================
+MAX_BYTES=5242880  # 5MB
+
+BLOCKED_FILES=""
+
+while IFS= read -r -d '' file; do
+  # 视频后缀一律拒绝
+  case "$file" in
+    *.mp4|*.mov|*.avi|*.mkv|*.webm)
+      BLOCKED_FILES="$BLOCKED_FILES
+  ✗ $file （视频文件禁止入库，请走 deploy/upload.sh 的 rsync 通道）"
+      continue
+      ;;
+  esac
+  # 其他文件 > 5MB 拒绝
+  if [ -f "$file" ]; then
+    size=$(stat -f%z "$file" 2>/dev/null || stat -c%s "$file" 2>/dev/null || echo 0)
+    if [ "$size" -gt "$MAX_BYTES" ]; then
+      BLOCKED_FILES="$BLOCKED_FILES
+  ✗ $file （${size} 字节 > 5MB，请考虑对象存储/rsync）"
+    fi
+  fi
+done < <(git diff --cached --name-only -z)
+
+if [ -n "$BLOCKED_FILES" ]; then
+  echo "⛔ pre-commit 拦截：以下文件禁止入库"
+  echo "$BLOCKED_FILES"
+  exit 1
+fi
+exit 0
