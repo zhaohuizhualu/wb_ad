@@ -22,8 +22,8 @@ echo "---- 回收网页端编辑 ----"
 
 # ---------- 1. 博客文章：服务器 → 本地 ----------
 # 不用 --delete：本地未发布的新文章不被服务器（旧版本）覆盖删除
-rsync -a --backup --suffix=".pre-sync" \
-  "$SERVER:$REMOTE_DIR/blog/content/posts/" "$ROOT/blog/content/posts/"
+# 不做本地备份：旧版本已在 git 历史里，出问题 git restore 即可
+rsync -a "$SERVER:$REMOTE_DIR/blog/content/posts/" "$ROOT/blog/content/posts/"
 
 # ---------- 2. 数据库：服务器 → 本地（备份旧库） ----------
 DB="financial-dashboard/backend/data/db.sqlite3"
