@@ -19,12 +19,22 @@ cd "$DIR"
 FAILED=0
 [ -f "$MANIFEST" ] || { echo "  ✗ 基线清单不存在: $MANIFEST"; exit 1; }
 
-# ---------- 1. 基线文件逐一校验内容哈希（symlink 跳过） ----------
+# ---------- 1. 基线文件逐一校验内容哈希（symlink 与发布工具自身跳过） ----------
 declare -A EXPECTED=()
 while read -r sha path; do
   [ -n "$sha" ] || continue
   EXPECTED["$path"]=$sha
   [ -L "$path" ] && continue
+  case "$path" in
+    deploy/server_preflight.sh|deploy/rsync-exclude.txt|deploy/preflight-baseline.txt)
+      # 发布工具由 release.sh 先行同步，无法用旧基线自证，跳过
+      continue
+      ;;
+    blog/content/posts/*)
+      # 网页端编辑的文章由 sync_server_content.sh 回流，不在此校验
+      continue
+      ;;
+  esac
   if [ ! -f "$path" ]; then
     echo "  ✗ 缺失: $path"
     FAILED=1
@@ -47,6 +57,7 @@ done < <(
       -o -path './financial-dashboard/backend/data' \
       -o -path './blog/content/videos' \
       -o -path './blog/frontend/public/videos' \
+      -o -path './blog/content/posts' \
     \) -prune -o -type f \
       ! -name '.last-deployed' \
       ! -name 'manifest.txt' \

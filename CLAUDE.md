@@ -1,5 +1,12 @@
 # wb_ad 仓库规范
 
+## 开发模型（多入口 Agent，详见 docs/adr/0028）
+
+- 任意入口（Mac Claude / Mac workbuddy / 手机 workbuddy）开发 → push GitHub。
+- **上线只有一条路**：在 Mac 主开发机上 `git pull && ./deploy/release.sh`。
+- 网页端编辑（写博客、改持仓）会在每次发布前自动回流 git（`sync_server_content.sh`），
+  不要手动去服务器收拾文章文件。
+
 ## 部署与发布（2026-12-31 起）
 
 **服务器不部署化 git 拉取**：受 GFW 干扰（第三方镜像 ghfast.top 已死过一次），
@@ -7,8 +14,9 @@
 发布走本地一键脚本：
 
 ```bash
-./deploy/release.sh   # 测试 → 导出干净源码 → rsync 上服务器 → 远端构建重启 → 健康检查
-./deploy/upload.sh    # 仅同步运行时数据（db.sqlite3）与视频，不发布代码
+./deploy/release.sh             # 一键发布：回收网页编辑→测试→rsync→远端构建重启→健康检查
+./deploy/sync_server_content.sh # 仅回收服务器网页端编辑（文章+数据库）
+./deploy/upload.sh              # 仅同步运行时数据（db.sqlite3）与视频，不发布代码
 ```
 
 - `deploy/server_preflight.sh`：发布前校验服务器工作区与清单一致，
