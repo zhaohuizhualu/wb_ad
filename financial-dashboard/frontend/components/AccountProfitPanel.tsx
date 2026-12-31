@@ -1,6 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import {
   addAccountProfit,
   deleteAccountProfit,
@@ -8,6 +18,7 @@ import {
   updateAccountProfit,
   AccountProfit,
 } from '@/lib/api'
+import { calcYearlyProfitTotals } from '@/lib/portfolio-calc'
 import { formatCurrency, formatNumber, profitColor } from '@/lib/portfolio-format'
 
 const CURRENCY_OPTIONS = [
@@ -154,6 +165,8 @@ export default function AccountProfitPanel() {
     (s, i) => s + (i.profit_cny ?? 0),
     0
   )
+  // 年度盈亏汇总（不随筛选联动，始终是全部账户口径）
+  const yearlyTotals = useMemo(() => calcYearlyProfitTotals(items), [items])
 
   return (
     <div className="mb-8">
@@ -171,6 +184,37 @@ export default function AccountProfitPanel() {
           {showForm ? '取消' : '记一笔'}
         </button>
       </div>
+
+      {/* 年度盈亏汇总图（模块最上方，全部账户口径） */}
+      {!loading && yearlyTotals.length > 0 && (
+        <div className="mb-4 rounded-lg bg-white p-5 shadow">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-700">年度盈亏汇总（全部账户，折人民币）</h3>
+            <span className="text-xs text-gray-400">红正绿负</span>
+          </div>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={yearlyTotals}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="year" />
+                <YAxis tickFormatter={(v) => formatNumber(Number(v), 0)} />
+                <Tooltip
+                  formatter={(v) => [
+                    (Number(v) >= 0 ? '+' : '') + formatCurrency(Number(v)),
+                    '当年盈亏（折人民币）',
+                  ]}
+                  labelFormatter={(y) => `${y} 年`}
+                />
+                <Bar dataKey="total" radius={[4, 4, 0, 0]}>
+                  {yearlyTotals.map((d) => (
+                    <Cell key={d.year} fill={d.total >= 0 ? '#dc2626' : '#16a34a'} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
 
       {/* 汇总卡片（随筛选联动） */}
       {!loading && items.length > 0 && (

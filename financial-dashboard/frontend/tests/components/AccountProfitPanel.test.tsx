@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { cloneElement } from 'react'
 import AccountProfitPanel from '@/components/AccountProfitPanel'
 
 /**
@@ -10,7 +11,19 @@ import AccountProfitPanel from '@/components/AccountProfitPanel'
  * 汇总口径一旦算错（比如筛选后仍显示全部年份的合计），用户会基于
  * 错误数字做判断，所以这里把筛选联动作为主测点。
  * 红正绿负沿用全局 profitColor 约定，一并断言。
+ *
+ * 年度盈亏汇总图的数值口径在 lib/portfolio-calc.test.ts 纯函数层锁定；
+ * jsdom 无真实 SVG 布局，组件层只验证标题与 X 轴年份标签。
  */
+
+vi.mock('recharts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('recharts')>()
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactElement }) =>
+      cloneElement(children, { width: 800, height: 400 } as never),
+  }
+})
 
 const api = vi.hoisted(() => ({
   getAccountProfits: vi.fn(),
@@ -117,6 +130,20 @@ describe('AccountProfitPanel', () => {
     // 只剩美股账户一条：500 USD → 折人民币合计 3600
     expect(rowByText('+$500.00')).toBeInTheDocument()
     expect(screen.getAllByText('+¥3,600.00').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('渲染年度盈亏汇总图：标题与各年度 X 轴标签', async () => {
+    render(<AccountProfitPanel />)
+
+    await waitFor(() => {
+      expect(rowByText('A股账户')).toBeInTheDocument()
+    })
+
+    // 图表标题
+    expect(screen.getByText('年度盈亏汇总（全部账户，折人民币）')).toBeInTheDocument()
+    // X 轴年份标签（表格年度列也会出现同文本，用 getAllByText）
+    expect(screen.getAllByText('2025').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('2026').length).toBeGreaterThanOrEqual(2)
   })
 
   it('清除筛选恢复全量汇总', async () => {

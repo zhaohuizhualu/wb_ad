@@ -9,6 +9,7 @@
  * 直接相加不同币种的金额是最容易犯又最难发现的错误。
  */
 import type {
+  AccountProfit,
   ClosedOption,
   ClosedStock,
   Dividend,
@@ -329,4 +330,26 @@ export function calcDividendSectionTotals(
   const { scoped, rateOf, currency, convertedToCny } = marketScope(dividends, summary, marketFilter)
   const total = scoped.reduce((s, d) => s + (d.total || 0) * rateOf(d), 0)
   return { total: round2(total), count: scoped.length, currency, convertedToCny }
+}
+
+/** 账户收益年度汇总点：x 轴年度、y 轴当年所有账户折人民币盈亏合计。 */
+export interface YearlyProfitTotal {
+  year: number
+  total: number
+}
+
+/**
+ * 按年度汇总账户收益（全部账户，折人民币）。
+ *
+ * 口径与面板合计行一致：逐条 profit_cny 求和（汇率缺失按 0 计），
+ * 结果按年度升序——图表 x 轴从左到右是时间顺序。
+ */
+export function calcYearlyProfitTotals(items: AccountProfit[]): YearlyProfitTotal[] {
+  const byYear = new Map<number, number>()
+  for (const item of items) {
+    byYear.set(item.year, (byYear.get(item.year) ?? 0) + (item.profit_cny ?? 0))
+  }
+  return Array.from(byYear.entries())
+    .map(([year, total]) => ({ year, total }))
+    .sort((a, b) => a.year - b.year)
 }

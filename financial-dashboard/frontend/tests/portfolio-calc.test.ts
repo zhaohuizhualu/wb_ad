@@ -9,6 +9,7 @@ import {
   calcHoldingsTotals,
   calcOptionSummary,
   calcStockSummary,
+  calcYearlyProfitTotals,
   filterByMarket,
   filterHoldingsByMarket,
   groupAndSortByMarketValue,
@@ -18,6 +19,7 @@ import {
   sortHoldingsByCnyMarketValue,
 } from '../lib/portfolio-calc'
 import type {
+  AccountProfit,
   ClosedOption,
   ClosedStock,
   Dividend,
@@ -373,5 +375,26 @@ describe('清仓 / 期权 / 股息合并板块：筛选 / 排序 / 汇总', () =
   it('成本 / 保证金为 0 时收益率为 null，空汇总不产生 Infinity', () => {
     expect(calcClosedStockSectionTotals([], summary, MARKET_FILTER_ALL).profitRate).toBeNull()
     expect(calcClosedOptionSectionTotals([option({ margin: 0, net_premium: 10 })], summary, '美股').profitRate).toBeNull()
+  })
+})
+
+describe('calcYearlyProfitTotals', () => {
+  it('按年度升序汇总全部账户的折人民币盈亏', () => {
+    const totals = calcYearlyProfitTotals([
+      { id: 1, year: 2026, account: 'A股账户', profit: 10000, currency: 'CNY', notes: null, profit_cny: 10000 },
+      { id: 2, year: 2026, account: '美股账户', profit: 500, currency: 'USD', notes: null, profit_cny: 3600 },
+      { id: 3, year: 2025, account: '港股账户', profit: -200, currency: 'HKD', notes: null, profit_cny: -180 },
+    ])
+    expect(totals).toEqual([
+      { year: 2025, total: -180 },
+      { year: 2026, total: 13600 },
+    ])
+  })
+
+  it('汇率缺失（profit_cny 为 null）按 0 计，不产生 NaN', () => {
+    const totals = calcYearlyProfitTotals([
+      { id: 4, year: 2024, account: '美股账户', profit: 500, currency: 'USD', notes: null, profit_cny: null },
+    ])
+    expect(totals).toEqual([{ year: 2024, total: 0 }])
   })
 })
