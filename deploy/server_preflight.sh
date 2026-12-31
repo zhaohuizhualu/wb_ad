@@ -51,6 +51,8 @@ done < <(
       ! -name '.last-deployed' \
       ! -name 'manifest.txt' \
       ! -name 'preflight-baseline.txt' \
+      ! -name 'server_preflight.sh' \
+      ! -name 'rsync-exclude.txt' \
       ! -name '.env*' \
       ! -name '*.tsbuildinfo' \
       ! -name '*.log' \

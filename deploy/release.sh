@@ -50,7 +50,9 @@ elif ! git cat-file -e "$LAST^{commit}" 2>/dev/null; then
 else
   echo "[3/6] 服务器前置检查..."
   git ls-files -s "$LAST" | awk -F'\t' '{split($1,a," "); print a[2], $2}' > "$EXPORT/deploy/preflight-baseline.txt"
+  rsync -a "$ROOT/deploy/rsync-exclude.txt" "$SERVER:$REMOTE_DIR/deploy/rsync-exclude.txt"
   rsync -a "$EXPORT/deploy/preflight-baseline.txt" "$SERVER:$REMOTE_DIR/deploy/preflight-baseline.txt"
+  rsync -a "$ROOT/deploy/server_preflight.sh" "$SERVER:$REMOTE_DIR/deploy/server_preflight.sh"
   if ! ssh "$SERVER" "bash $REMOTE_DIR/deploy/server_preflight.sh $REMOTE_DIR $REMOTE_DIR/deploy/preflight-baseline.txt"; then
     echo ""
     echo "✗ 前置检查未通过：服务器上存在基线之外的文件或被修改的源码。"
