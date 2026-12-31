@@ -39,7 +39,7 @@ echo "[2/6] 导出 HEAD 干净源码..."
 EXPORT=$(mktemp -d)
 trap 'rm -rf "$EXPORT"' EXIT
 git archive HEAD | tar -x -C "$EXPORT"
-git ls-files -s HEAD | awk -F'\t' '{split($1,a," "); print a[2], $2}' > "$EXPORT/deploy/manifest.txt"
+git ls-tree -r HEAD | awk -F'\t' '{split($1,a," "); print a[3], $2}' > "$EXPORT/deploy/manifest.txt"
 
 # ---------- 3. 服务器前置检查（拒绝脏服务器，防止静默覆盖/删除人工改动） ----------
 LAST=$(ssh "$SERVER" "cat $REMOTE_DIR/.last-deployed 2>/dev/null" || true)
@@ -49,7 +49,7 @@ elif ! git cat-file -e "$LAST^{commit}" 2>/dev/null; then
   echo "[3/6] 本地没有上次部署的提交 $LAST（历史清洗过？），跳过前置检查"
 else
   echo "[3/6] 服务器前置检查..."
-  git ls-files -s "$LAST" | awk -F'\t' '{split($1,a," "); print a[2], $2}' > "$EXPORT/deploy/preflight-baseline.txt"
+  git ls-tree -r "$LAST" | awk -F'\t' '{split($1,a," "); print a[3], $2}' > "$EXPORT/deploy/preflight-baseline.txt"
   rsync -a "$ROOT/deploy/rsync-exclude.txt" "$SERVER:$REMOTE_DIR/deploy/rsync-exclude.txt"
   rsync -a "$EXPORT/deploy/preflight-baseline.txt" "$SERVER:$REMOTE_DIR/deploy/preflight-baseline.txt"
   rsync -a "$ROOT/deploy/server_preflight.sh" "$SERVER:$REMOTE_DIR/deploy/server_preflight.sh"
