@@ -7,10 +7,8 @@ import AnnualGrowthChart from '@/components/company/AnnualGrowthChart'
 import AnnualMarginChart from '@/components/company/AnnualMarginChart'
 import DividendYieldChart from '@/components/company/DividendYieldChart'
 import DividendAmountChart from '@/components/company/DividendAmountChart'
-import MetricCenter from '@/components/company/MetricCenter'
 import ExtraMetricSection from '@/components/company/ExtraMetricSection'
 import QualityTrendChart from '@/components/company/QualityTrendChart'
-import AnnualMetricsTable from '@/components/company/AnnualMetricsTable'
 import AnnualRevenueChart from '@/components/company/AnnualRevenueChart'
 import BusinessUpdatesSection from '@/components/company/BusinessUpdatesSection'
 import {
@@ -20,8 +18,6 @@ import {
   LoadingState,
   NotFoundState,
 } from '@/components/company/CompanyPageState'
-import QuarterlyMetricsTable from '@/components/company/QuarterlyMetricsTable'
-import QuarterlyRevenueChart from '@/components/company/QuarterlyRevenueChart'
 import SummaryCards from '@/components/company/SummaryCards'
 import { buildSummaryCards, hasAnyYoy } from '@/lib/company-view'
 import {
@@ -149,15 +145,11 @@ export default function CompanyDetail({
 
         <ValuationPanel code={code} netProfit={latest ? latest.net_profit : null} />
 
-        <MetricCenter
-          defaultCount={metricConfig.defaultMetrics.length}
-          optionalMetrics={metricConfig.optionalMetrics}
-          selected={selectedMetrics}
-          loading={metricConfig.loading}
-          saving={metricConfig.saving}
-          error={metricConfig.error}
-          onSelect={metricConfig.selectMetric}
-          onRemove={metricConfig.removeMetric}
+        <ExtraMetricSection
+          annual={analysis.annual}
+          quarterly={analysis.quarterly}
+          currency={currency}
+          loading={analysis.loading}
         />
 
         <AnnualRevenueChart metrics={metrics} quarterly={quarterly} currency={currency} />
@@ -182,32 +174,6 @@ export default function CompanyDetail({
         <AnnualMarginChart metrics={metrics} quarterly={quarterly} />
         {hasAnyYoy(metrics) && <AnnualGrowthChart metrics={metrics} quarterly={quarterly} />}
         <QualityTrendChart annual={analysis.annual} quarterly={analysis.quarterly} />
-        <ExtraMetricSection
-          annual={analysis.annual}
-          quarterly={analysis.quarterly}
-          currency={currency}
-          loading={analysis.loading}
-        />
-        <AnnualMetricsTable metrics={metrics} currency={currency} />
-
-        {quarterly.length > 0 ? (
-          <>
-            <QuarterlyRevenueChart
-              quarterly={quarterly}
-              currency={currency}
-              periodLabel={periodLabel}
-            />
-            <QuarterlyMetricsTable
-              quarterly={quarterly}
-              currency={currency}
-              periodLabel={periodLabel}
-            />
-          </>
-        ) : (
-          <div className="rounded-lg bg-white p-6 text-gray-500 shadow">
-            暂无{periodLabel}财务数据
-          </div>
-        )}
       </div>
     </main>
   )

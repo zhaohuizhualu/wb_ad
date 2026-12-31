@@ -292,8 +292,8 @@ export default function PortfolioPage() {
           </p>
         </header>
 
-        {/* ===== 标签栏：手机横向滚动，桌面常驻顶部 ===== */}
-        <div className="sticky top-0 z-20 -mx-4 border-b border-gray-200 bg-gray-50/95 px-4 backdrop-blur sm:-mx-6 sm:px-6">
+        {/* ===== 标签栏：与内容同宽对齐；手机横向滚动 ===== */}
+        <div className="sticky top-0 z-20 border-b border-gray-200 bg-gray-50/95 backdrop-blur">
           <div
             role="tablist"
             aria-label="资产页面分区"

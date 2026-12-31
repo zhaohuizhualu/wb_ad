@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/react'
 import CompanyDetail from '@/app/company/[code]/page'
 import * as api from '@/lib/api'
 import type { MetricDefinition } from '@/lib/api'
@@ -25,9 +24,6 @@ vi.mock('@/components/company/SummaryCards', () => ({ default: () => <div data-t
 vi.mock('@/components/company/AnnualRevenueChart', () => ({ default: () => <div data-testid="annual-revenue-chart" /> }))
 vi.mock('@/components/company/AnnualMarginChart', () => ({ default: () => <div data-testid="annual-margin-chart" /> }))
 vi.mock('@/components/company/AnnualGrowthChart', () => ({ default: () => <div data-testid="annual-growth-chart" /> }))
-vi.mock('@/components/company/AnnualMetricsTable', () => ({ default: () => <div data-testid="annual-metrics-table" /> }))
-vi.mock('@/components/company/QuarterlyRevenueChart', () => ({ default: () => <div data-testid="quarterly-revenue-chart" /> }))
-vi.mock('@/components/company/QuarterlyMetricsTable', () => ({ default: () => <div data-testid="quarterly-metrics-table" /> }))
 vi.mock('@/components/company/DividendYieldChart', () => ({
   default: ({ data }: { data: unknown[] }) => (
     <div data-testid="dividend-yield-chart">{data.length}</div>
@@ -113,64 +109,17 @@ const setup = (over: {
   vi.mocked(api.getDividendYieldHistory).mockResolvedValue(dividendResp)
 }
 
-describe('CompanyDetail 扩展指标按需加载', () => {
+describe('CompanyDetail 已保存的扩展指标渲染', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('A 股公司默认只展示标配，不自动请求或渲染股息指标', async () => {
-    setup()
-    render(<CompanyDetail params={{ code: '600519.SH' }} />)
-
-    expect(await screen.findByLabelText('加载扩展指标')).toBeInTheDocument()
-    expect(screen.getByTestId('annual-revenue-chart')).toBeInTheDocument()
-    expect(screen.queryByTestId('dividend-yield-chart')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('dividend-amount-chart')).not.toBeInTheDocument()
-    expect(api.getDividendYieldHistory).not.toHaveBeenCalled()
-  })
-
-  it('从下拉菜单加载股息率后保存并渲染，移除后消失', async () => {
-    setup()
-    const user = userEvent.setup()
-    render(<CompanyDetail params={{ code: '600519.SH' }} />)
-
-    const select = await screen.findByLabelText('加载扩展指标')
-    await user.selectOptions(select, 'dividend_yield')
-
-    await waitFor(() =>
-      expect(api.updateMetricSelection).toHaveBeenCalledWith('600519.SH', ['dividend_yield'])
-    )
-    const chart = await screen.findByTestId('dividend-yield-chart')
-    expect(chart).toHaveTextContent('2')
-    expect(api.getDividendYieldHistory).toHaveBeenCalledWith('600519.SH')
-    expect(screen.queryByTestId('dividend-amount-chart')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: '移除历年股息率' }))
-    await waitFor(() =>
-      expect(api.updateMetricSelection).toHaveBeenLastCalledWith('600519.SH', [])
-    )
-    await waitFor(() =>
-      expect(screen.queryByTestId('dividend-yield-chart')).not.toBeInTheDocument()
-    )
-  })
-
-  it('只加载分红总额时只渲染对应图表', async () => {
+  it('只保存分红总额时只渲染对应图表', async () => {
     setup({ selected: ['dividend_amount'] })
     render(<CompanyDetail params={{ code: '600519.SH' }} />)
 
     expect(await screen.findByTestId('dividend-amount-chart')).toHaveTextContent('2')
     expect(screen.queryByTestId('dividend-yield-chart')).not.toBeInTheDocument()
-  })
-
-  it('港美股公司没有可加载的扩展指标，下拉框禁用', async () => {
-    const hk = { ...company, code: '09992.HK', name: '泡泡玛特', currency: 'HKD' } as api.Company
-    setup({ company: hk, optional: [], selected: [] })
-    render(<CompanyDetail params={{ code: '09992.HK' }} />)
-
-    const select = await screen.findByLabelText('加载扩展指标')
-    expect(select).toBeDisabled()
-    expect(select).toHaveTextContent('暂无可加载指标')
-    expect(api.getDividendYieldHistory).not.toHaveBeenCalled()
   })
 
   it('已选指标没有可展示数据时给出空态而不是静默消失', async () => {
