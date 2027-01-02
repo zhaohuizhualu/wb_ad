@@ -1,8 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import CompanyDetail from '@/app/company/[code]/page'
+import { ErrorState, NotFoundState, EmptyMetricsState, AutoFetchingState } from '@/components/company/CompanyPageState'
 import * as api from '@/lib/api'
 import type { MetricDefinition } from '@/lib/api'
+
+// next/navigation 的 useRouter 在 jsdom 下没有 App Router 上下文会抛错，
+// 用最小 mock 替代；back() 用来断言「返回上一页」走的是 router.back。
+const backMock = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back: backMock, push: vi.fn(), replace: vi.fn() }),
+}))
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>()
@@ -135,5 +143,60 @@ describe('CompanyDetail 已保存的扩展指标渲染', () => {
       '暂无可展示的股息率数据'
     )
     expect(screen.queryByTestId('dividend-yield-chart')).not.toBeInTheDocument()
+  })
+})
+
+describe('公司详情页「返回上一页」', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    backMock.mockReset()
+  })
+
+  it('正文页的返回链接文案为「返回上一页」且不再写死回首页的文案', async () => {
+    setup()
+    render(<CompanyDetail params={{ code: '600519.SH' }} />)
+
+    const link = await screen.findByRole('link', { name: /返回上一页/ })
+    expect(link).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', '/')
+    expect(screen.queryByText(/返回首页/)).not.toBeInTheDocument()
+    // href 保留 /：新标签页或没有站内历史时仍能回首页
+    expect(screen.queryByRole('link', { name: /返回首页/ })).not.toBeInTheDocument()
+  })
+
+  it('有站内历史时点击走 router.back()，而不是跳到首页', async () => {
+    setup()
+    render(<CompanyDetail params={{ code: '600519.SH' }} />)
+    const link = await screen.findByRole('link', { name: /返回上一页/ })
+
+    // jsdom 的 history 在各用例间共享；直接声明「有站内历史」这一前置条件，
+    // 避免依赖之前用例对 history.length 的副作用。
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2)
+
+    link.click()
+    expect(backMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('没有站内历史时不调用 router.back()（交给 href="/" 回首页）', async () => {
+    setup()
+    render(<CompanyDetail params={{ code: '600519.SH' }} />)
+    const link = await screen.findByRole('link', { name: /返回上一页/ })
+
+    // 模拟直接打开 / 新标签页进来：history 只有当前这一条
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
+
+    link.click()
+    expect(backMock).not.toHaveBeenCalled()
+  })
+
+  it('早退状态页（出错 / 不存在 / 空数据 / 自动拉取）同样显示「返回上一页」', () => {
+    render(<ErrorState message="东财返回 502" />)
+    expect(screen.getByRole('link', { name: /返回上一页/ })).toHaveAttribute('href', '/')
+    expect(screen.queryByText(/返回首页/)).not.toBeInTheDocument()
+
+    render(<NotFoundState code="000000.SZ" />)
+    render(<EmptyMetricsState companyName="测试公司" refreshing={false} onRefresh={() => {}} />)
+    render(<AutoFetchingState companyName="测试公司" code="000000.SZ" />)
+    expect(screen.getAllByRole('link', { name: /返回上一页/ })).toHaveLength(4)
   })
 })

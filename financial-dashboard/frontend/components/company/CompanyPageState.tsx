@@ -1,19 +1,17 @@
-import Link from 'next/link'
+import { BackLink } from './BackLink'
 
 /**
  * 公司详情页的整屏状态占位。
  *
- * 拆出来的直接原因：原页面有四个早退分支，每个都重复一遍「返回首页」链接
+ * 拆出来的直接原因：原页面有四个早退分支，每个都重复一遍「返回上一页」链接
  * 与 max-w-7xl 容器。重复本身不是问题，问题是改一处忘一处——
  * 曾经出现「错误页有返回链接、空数据页没有」的不一致。
  */
 
-function BackLink() {
+function BackLinkRow() {
   return (
     <div className="mb-6">
-      <Link href="/" className="text-blue-600 hover:underline">
-        ← 返回首页
-      </Link>
+      <BackLink className="text-blue-600 hover:underline" />
     </div>
   )
 }
@@ -41,7 +39,7 @@ export function AutoFetchingState({
   return (
     <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
-        <BackLink />
+        <BackLinkRow />
         <div className="flex flex-col items-center justify-center rounded-lg bg-white p-16 shadow">
           <div className="mx-auto mb-6 h-16 w-16 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"></div>
           <h2 className="text-xl font-semibold text-gray-900">数据加载中</h2>
@@ -58,7 +56,7 @@ export function ErrorState({ message }: { message: string }) {
   return (
     <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
-        <BackLink />
+        <BackLinkRow />
         <div className="rounded-lg bg-white p-10 text-center text-red-500 shadow">
           {message}
         </div>
@@ -71,7 +69,7 @@ export function NotFoundState({ code }: { code: string }) {
   return (
     <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
-        <BackLink />
+        <BackLinkRow />
         <div className="rounded-lg bg-white p-10 text-center text-gray-500 shadow">
           未找到公司 {code}
         </div>
@@ -93,7 +91,7 @@ export function EmptyMetricsState({
   return (
     <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
-        <BackLink />
+        <BackLinkRow />
         <div className="flex flex-col items-center justify-center rounded-lg bg-white p-16 shadow">
           <p className="text-gray-600">{companyName} 暂无财务数据</p>
           <button

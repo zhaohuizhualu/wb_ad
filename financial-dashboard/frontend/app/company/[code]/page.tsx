@@ -1,7 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import CompanyLogo from '@/components/CompanyLogo'
+import { BackLink } from '@/components/company/BackLink'
 import ValuationPanel from '@/components/ValuationPanel'
 import AnnualGrowthChart from '@/components/company/AnnualGrowthChart'
 import AnnualMarginChart from '@/components/company/AnnualMarginChart'
@@ -104,9 +104,7 @@ export default function CompanyDetail({
     <main className="site-page min-h-screen p-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-6">
-          <Link href="/" className="text-blue-600 hover:underline">
-            ← 返回首页
-          </Link>
+          <BackLink className="text-blue-600 hover:underline" />
         </div>
 
         <header className="mb-8 flex items-start justify-between">
