@@ -58,6 +58,19 @@ Mac（主开发机）pull ── ./deploy/release.sh ──rsync──→ 服务
 视频（mp4 等）禁止入 git（.gitignore + pre-commit hook 双保险），走 rsync
 通道直传服务器（见 ADR 无：CLAUDE.md 视频红线一节，历史清洗记录在案）。
 
+## 增补（2027-01-02）：恢复服务器自动拉取（作为兜底通道）
+
+- 用户要求恢复「服务器自动拉取 GitHub 更新」。重新实现 `deploy/server_update.sh`
+  （旧版在 0312f74 被删），`wb-auto-update.timer` 恢复为每 2 分钟触发。
+- 与旧版的差别：只做 git fetch + 变更判定，构建/重启/健康检查全部复用 `server_apply.sh`
+  （与 release.sh 同一执行路径）；多镜像兜底（直连 → gh-proxy.com → hk.gh-proxy.com，
+  上次成功的源优先）；按生效文件范围决定重建哪些前端/依赖，纯文档/测试提交只对齐 HEAD；
+  线上版本以 `.last-deployed` 为准，release.sh rsync 后 HEAD 落后时只对齐引用不重建。
+- 约束：服务器 Node 版本低于 22 时拒绝构建（前端要求 >=22），写 `last-error` 不快进不重启，
+  线上保持原状，由 release.sh 兜底；升级服务器 Node 后自动更新即完全生效。
+- release.sh 每次发布前同步 deploy 下自动更新脚本，并由 rsync 排除清单保护；
+  preflight 对这几个脚本不做基线校验（它们可能由自动更新推进到更新版本）。
+
 ## 后果
 
 - 手机/workbuddy 的代码不能「push 即上线」，需 Mac 过一道——换取部署

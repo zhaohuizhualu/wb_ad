@@ -30,6 +30,10 @@ while read -r sha path; do
       # 发布工具由 release.sh 先行同步，无法用旧基线自证，跳过
       continue
       ;;
+    deploy/server_update.sh|deploy/server_apply.sh|deploy/setup_auto_update.sh|deploy/wb-auto-update.service|deploy/wb-auto-update.timer)
+      # 自动更新/发布脚本：release.sh 已先同步为本地最新版（服务器上的版本由自动更新可能推进过），跳过
+      continue
+      ;;
     blog/content/posts/*)
       # 网页端编辑的文章由 sync_server_content.sh 回流，不在此校验
       continue
@@ -50,7 +54,12 @@ done < "$MANIFEST"
 # ---------- 2. 清单外多余文件检查（运行时目录除外） ----------
 while IFS= read -r f; do
   rel=${f#./}
-  [ -n "${EXPECTED[$rel]}" ] || { echo "  ✗ 多余文件: $rel"; FAILED=1; }
+  [ -n "${EXPECTED[$rel]}" ] && continue
+  # 自动更新/发布脚本由 release.sh 单独同步（rsync --delete 排除清单保护），不在站点清单里
+  case "$rel" in
+    deploy/server_update.sh|deploy/server_apply.sh|deploy/setup_auto_update.sh|deploy/wb-auto-update.service|deploy/wb-auto-update.timer) continue ;;
+  esac
+  echo "  ✗ 多余文件: $rel"; FAILED=1
 done < <(
   find . -type d \( \
       -name .git -o -name venv -o -name node_modules -o -name .next -o -name __pycache__ -o -name .pytest_cache \

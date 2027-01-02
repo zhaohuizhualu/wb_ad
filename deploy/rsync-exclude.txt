@@ -19,3 +19,11 @@ blog/frontend/public/videos/
 *.sqlite3.bak
 .DS_Store
 deploy/manifest.txt
+# 发布工具自身与自动更新脚本（由 release.sh 单独同步，--delete 不清理）
+deploy/server_preflight.sh
+deploy/server_update.sh
+deploy/server_apply.sh
+deploy/setup_auto_update.sh
+deploy/wb-auto-update.service
+deploy/wb-auto-update.timer
+deploy/rsync-exclude.txt

@@ -67,6 +67,10 @@ else
   rsync -a "$ROOT/deploy/rsync-exclude.txt" "$SERVER:$REMOTE_DIR/deploy/rsync-exclude.txt"
   rsync -a "$EXPORT/deploy/preflight-baseline.txt" "$SERVER:$REMOTE_DIR/deploy/preflight-baseline.txt"
   rsync -a "$ROOT/deploy/server_preflight.sh" "$SERVER:$REMOTE_DIR/deploy/server_preflight.sh"
+  # 发布工具与自动更新脚本：每次发布前先同步到服务器，rsync --delete 时由排除清单保护，
+  # 保证服务器上的 wb-auto-update.service 始终能调到最新版 server_update.sh
+  rsync -a "$ROOT/deploy/server_update.sh" "$ROOT/deploy/server_apply.sh" "$ROOT/deploy/setup_auto_update.sh" \
+    "$ROOT/deploy/wb-auto-update.service" "$ROOT/deploy/wb-auto-update.timer" "$SERVER:$REMOTE_DIR/deploy/"
   if ! ssh "$SERVER" "bash $REMOTE_DIR/deploy/server_preflight.sh $REMOTE_DIR $REMOTE_DIR/deploy/preflight-baseline.txt"; then
     echo ""
     echo "✗ 前置检查未通过：服务器上存在基线之外的文件或被修改的源码。"
