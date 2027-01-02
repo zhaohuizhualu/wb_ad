@@ -92,7 +92,7 @@ def _quarterly_rows(fetcher: EastMoneyFetcher, financial_data: dict) -> list:
             "net_profit": item.get("net_profit"),
             "gross_margin": item.get("gross_margin"),
             "net_margin": item.get("net_margin"),
-            "free_cash_flow": None,
+            "free_cash_flow": item.get("free_cash_flow"),
         })
     return rows
 

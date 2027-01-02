@@ -75,11 +75,14 @@ class EastMoneyFetcher:
             4: "第四季度",
         }.get(quarter, "第%s季度" % quarter)
 
-    def _request(self, report_name, stock_code, page_size=200):
+    def _request(self, report_name, stock_code, page_size=200, extra_filter=""):
+        # extra_filter 直接拼接在 SECUCODE 过滤之后，如
+        # '(REPORT_TYPE="年报")(STD_ITEM_CODE in (...))'——现金流量表按
+        # 报告类型/科目过滤后才能在 pageSize 上限内拿到完整年报序列。
         params = {
             "reportName": report_name,
             "columns": "ALL",
-            "filter": '(SECUCODE="%s")' % stock_code,
+            "filter": '(SECUCODE="%s")%s' % (stock_code, extra_filter),
             "pageNumber": 1,
             "pageSize": page_size,
             "sortColumns": "REPORT_DATE",
@@ -163,6 +166,116 @@ class EastMoneyFetcher:
                 "购建固定资产、无形资产和其他长期资产支付的现金": capex if has_capex else None,
             }
         return cashflow
+
+    # ------------------------------------------------------------------
+    # 季度自由现金流（FCF = 经营现金流净额 − 资本开支绝对值）
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _fcf(operating, capex):
+        """按科目金额算单期 FCF；两者都缺返回 None，与年度口径一致。"""
+        if operating is None and capex is None:
+            return None
+        return (operating or 0) - abs(capex or 0)
+
+    @staticmethod
+    def _single_quarter_fcf(cumulative: Dict[str, float]) -> Dict[str, float]:
+        """A 股：把 Q1/H1/Q3/FY 累计 FCF 逐段相减成单季 FCF。
+
+        依赖关系与利润表逐季相减完全一致：Q2 依赖 Q1，Q3 依赖 H1，
+        Q4 依赖 Q3——缺中间披露只断对应一档，不影响可推导的其他季度。
+        """
+        result = {}
+        for year in sorted({int(key[:4]) for key in cumulative}):
+            q1 = cumulative.get("%sQ1" % year)
+            h1 = cumulative.get("%sH1" % year)
+            q3 = cumulative.get("%sQ3" % year)
+            fy = cumulative.get("%sFY" % year)
+            if q1 is not None:
+                result["%sQ1" % year] = q1
+            if q1 is not None and h1 is not None:
+                result["%sQ2" % year] = h1 - q1
+            if h1 is not None and q3 is not None:
+                result["%sQ3" % year] = q3 - h1
+            if q3 is not None and fy is not None:
+                result["%sQ4" % year] = fy - q3
+        return result
+
+    @staticmethod
+    def _half_year_fcf(rows: List[Dict[str, Any]], capex_codes) -> Dict[str, float]:
+        """港股：中报累计为 H1，年报累计减中报为 H2。"""
+        latest = {}  # (year, is_annual) -> {"date", "items"}
+        for row in rows:
+            report_type = str(row.get("REPORT_TYPE") or "")
+            is_annual = "年报" in report_type
+            if not is_annual and "中报" not in report_type:
+                continue
+            date = str(row.get("REPORT_DATE") or "")
+            if len(date) < 4:
+                continue
+            year = int(date[:4])
+            if year < 2015:
+                continue
+            key = (year, is_annual)
+            entry = latest.get(key)
+            if entry is None or date > entry["date"]:
+                entry = {"date": date, "items": {}}
+                latest[key] = entry
+            if date == entry["date"]:
+                entry["items"][row.get("STD_ITEM_CODE")] = EastMoneyFetcher._number(row.get("AMOUNT"))
+
+        def fcf_of(items):
+            capex = 0.0
+            has_capex = False
+            for code in capex_codes:
+                value = items.get(code)
+                if value is not None:
+                    capex += abs(value)
+                    has_capex = True
+            return EastMoneyFetcher._fcf(items.get("003999"), capex if has_capex else None)
+
+        result = {}
+        for (year, is_annual), entry in latest.items():
+            if not is_annual:
+                h1 = fcf_of(entry["items"])
+                if h1 is not None:
+                    result["%sH1" % year] = h1
+        for (year, is_annual), entry in latest.items():
+            if not is_annual:
+                continue
+            h2 = fcf_of(entry["items"])
+            h1 = result.get("%sH1" % year)
+            if h2 is not None and h1 is not None:
+                result["%sH2" % year] = h2 - h1
+        return result
+
+    @staticmethod
+    def _us_quarter_fcf(rows, capex_codes, date_to_label) -> Dict[str, float]:
+        """美股：单季报科目直接给出单季 OCF 与资本开支。
+
+        现金流接口的 REPORT_DATE 是日历日期，而全站季度标签用财年编号
+        （如英伟达 FY2026Q1 截止 2026-01-25），因此用利润表行建立的
+        「日期 → 财季标签」映射对齐，避免财年错位。
+        """
+        buckets = {}
+        for row in rows:
+            label = date_to_label.get(str(row.get("REPORT_DATE") or "")[:10])
+            if not label:
+                continue
+            code = row.get("STD_ITEM_CODE")
+            amount = EastMoneyFetcher._number(row.get("AMOUNT"))
+            if amount is None:
+                continue
+            bucket = buckets.setdefault(label, {"ocf": None, "capex": 0.0})
+            if code == "003999":
+                bucket["ocf"] = amount
+            elif code in capex_codes:
+                bucket["capex"] += abs(amount)
+        result = {}
+        for label, bucket in buckets.items():
+            fcf = EastMoneyFetcher._fcf(bucket["ocf"], bucket["capex"] or None)
+            if fcf is not None:
+                result[label] = fcf
+        return result
 
     # ------------------------------------------------------------------
     # 数据入口
@@ -253,6 +366,8 @@ class EastMoneyFetcher:
         # A 股：把累计季报逐季相减，得到单季度数据。
         quarters = financial_data.get('income_quarter', {})
         annual_income = financial_data.get('income', {})
+        # 各适配器已把单季 FCF 按同一套标签算好，这里只按标签取值
+        quarter_fcf = financial_data.get('cashflow_quarter', {})
 
         def build(year, quarter, quarter_name, revenue, gross_profit, net_profit):
             revenue_f = self._number(revenue)
@@ -271,6 +386,7 @@ class EastMoneyFetcher:
                 'net_profit': net_profit_f,
                 'gross_margin': round(gross_margin, 2),
                 'net_margin': round(net_margin, 2),
+                'free_cash_flow': quarter_fcf.get("%sQ%s" % (year, quarter)),
                 'period_type': 'quarter',
             }
 
@@ -331,6 +447,7 @@ class EastMoneyFetcher:
 
     def _format_existing_periods(self, financial_data, mode):
         periods = financial_data.get('income_quarter', {})
+        quarter_fcf = financial_data.get('cashflow_quarter', {})
         result = []
         default_type = 'half_year' if mode == 'half_year' else 'quarter'
         for key in sorted(periods.keys()):
@@ -349,6 +466,7 @@ class EastMoneyFetcher:
                 'net_profit': net_profit_f,
                 'gross_margin': round(gross_margin, 2),
                 'net_margin': round(net_margin, 2),
+                'free_cash_flow': quarter_fcf.get(key),
                 'period_type': period.get('period_type', default_type),
             })
         return result

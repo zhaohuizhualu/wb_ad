@@ -162,7 +162,8 @@ def test_hk_annual_uses_latest_report_date(monkeypatch):
     ]
     monkeypatch.setattr(
         fetcher, "_request",
-        lambda report_name, code, page_size=200: rows if "MAININDICATOR" in report_name else [],
+        lambda report_name, code, page_size=200, extra_filter="":
+            rows if "MAININDICATOR" in report_name else [],
     )
 
     data = fetcher._get_hk_data("00700.HK")

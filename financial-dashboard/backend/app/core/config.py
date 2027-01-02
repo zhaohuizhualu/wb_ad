@@ -48,6 +48,39 @@ class Settings:
             "logo_url": "/logos/AAPL.O.svg",
             "currency": "USD",
         },
+        # 持仓中的其余公司：不在每日同步名单时，季度/年度指标只会在
+        # 手动刷新时更新，「其他指标趋势」会停留在旧口径（如季度 FCF 缺失）
+        {
+            "code": "000858.SZ",
+            "name": "五粮液",
+            "currency": "CNY",
+        },
+        {
+            "code": "600887.SH",
+            "name": "伊利股份",
+            "currency": "CNY",
+        },
+        {
+            "code": "600809.SH",
+            "name": "山西汾酒",
+            "currency": "CNY",
+        },
+        {
+            "code": "300357.SZ",
+            "name": "我武生物",
+            "currency": "CNY",
+        },
+        {
+            "code": "603259.SH",
+            "name": "药明康德",
+            "logo_url": "/logos/603259.SH.svg",
+            "currency": "CNY",
+        },
+        {
+            "code": "603207.SH",
+            "name": "小方制药",
+            "currency": "CNY",
+        },
     ]
     TZ = "Asia/Shanghai"
     UPDATE_HOUR = 6

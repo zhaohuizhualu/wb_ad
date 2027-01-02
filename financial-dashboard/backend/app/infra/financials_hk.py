@@ -64,10 +64,19 @@ def fetch_hk(fetcher, stock_code):
 
     time.sleep(1)
 
-    cashflow_rows = fetcher._request("RPT_HKSK_FN_CASHFLOW", stock_code, page_size=500)
+    # 只取经营现金流与资本开支科目：不过滤时一家公司中报+年报的全科目
+    # 行数逼近 pageSize 上限，年报序列会被截断（美股已踩过同款坑）
+    hk_cash_items = '(STD_ITEM_CODE in ("003999","005005","005007"))'
+    cashflow_rows = fetcher._request(
+        "RPT_HKSK_FN_CASHFLOW", stock_code, page_size=500,
+        extra_filter=hk_cash_items,
+    )
     if cashflow_rows:
         result["currency"] = fetcher._currency_code(cashflow_rows[0].get("CURRENCY"), "HKD")
     result["cashflow"] = fetcher._build_annual_cashflow(
+        cashflow_rows, ("005005", "005007")
+    )
+    result["cashflow_quarter"] = fetcher._half_year_fcf(
         cashflow_rows, ("005005", "005007")
     )
     time.sleep(1)

@@ -77,7 +77,7 @@ def fetch_a_share(fetcher, stock_code):
     except Exception as e:
         logger.error("获取利润表失败: {}", e)
 
-    # 现金流量表（年报）
+    # 现金流量表（年报 + 各报告期累计，供季度 FCF 逐季相减）
     try:
         params = {
             "reportName": "RPT_DMSK_FN_CASHFLOW",
@@ -93,6 +93,9 @@ def fetch_a_share(fetcher, stock_code):
             data = resp.json()
             if data.get('result') and data['result'].get('data'):
                 year_data = {}
+                # 报告期末月份 → 累计期标记（Q1/H1/Q3/FY），与利润表逐季相减同构
+                month_marker = {'03': 'Q1', '06': 'H1', '09': 'Q3', '12': 'FY'}
+                cum_fcf = {}
                 for item in data['result']['data']:
                     report_date = item.get('REPORT_DATE', '')
                     if report_date and len(report_date) >= 4:
@@ -100,12 +103,21 @@ def fetch_a_share(fetcher, stock_code):
                         if year >= 2015:
                             if year not in year_data or report_date > year_data[year]['date']:
                                 year_data[year] = {'date': report_date, 'item': item}
+                            marker = month_marker.get(report_date[5:7])
+                            if marker and "%s%s" % (year, marker) not in cum_fcf:
+                                cum_fcf["%s%s" % (year, marker)] = fetcher._fcf(
+                                    fetcher._number(item.get('NETCASH_OPERATE')),
+                                    fetcher._number(
+                                        item.get('CONSTRUCT_LONG_ASSET') or item.get('BUY_FIXED_ASSET')
+                                    ),
+                                )
                 for year, value in year_data.items():
                     item = value['item']
                     result['cashflow'][year] = {
                         '经营活动产生的现金流量净额': item.get('NETCASH_OPERATE'),
                         '购建固定资产、无形资产和其他长期资产支付的现金': item.get('CONSTRUCT_LONG_ASSET') or item.get('BUY_FIXED_ASSET'),
                     }
+                result['cashflow_quarter'] = fetcher._single_quarter_fcf(cum_fcf)
         time.sleep(1)
     except Exception as e:
         logger.error("获取现金流量表失败: {}", e)

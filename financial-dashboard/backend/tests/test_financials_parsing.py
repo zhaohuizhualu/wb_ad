@@ -60,7 +60,7 @@ def _wire_a_share(monkeypatch, fetcher, income_rows, cashflow_rows, income_statu
 def _wire_reports(monkeypatch, fetcher, by_report_name):
     """把港股/美股路径的 `_request` 按 reportName 分流到固定报文。"""
 
-    def fake_request(report_name, stock_code, page_size=200):
+    def fake_request(report_name, stock_code, page_size=200, extra_filter=""):
         return by_report_name.get(report_name, [])
 
     monkeypatch.setattr(fetcher, "_request", fake_request)
@@ -115,6 +115,29 @@ A_SHARE_CASHFLOW_ROWS = [
         "REPORT_TYPE": "年报",
         "NETCASH_OPERATE": "150000",
         "BUY_FIXED_ASSET": "60000",
+    },
+]
+
+# 2024 年四个报告期的累计现金流（Q1/H1/9M/FY），FCF 累计值依次为
+# 10000 / 40000 / 60000 / 110000 → 单季 FCF 应为 10000/30000/20000/50000
+A_SHARE_CASHFLOW_QUARTER_ROWS = A_SHARE_CASHFLOW_ROWS[:1] + [
+    {
+        "REPORT_DATE": "2024-09-30 00:00:00",
+        "REPORT_TYPE": "三季报",
+        "NETCASH_OPERATE": "70000",
+        "CONSTRUCT_LONG_ASSET": "10000",
+    },
+    {
+        "REPORT_DATE": "2024-06-30 00:00:00",
+        "REPORT_TYPE": "中报",
+        "NETCASH_OPERATE": "50000",
+        "CONSTRUCT_LONG_ASSET": "10000",
+    },
+    {
+        "REPORT_DATE": "2024-03-31 00:00:00",
+        "REPORT_TYPE": "一季报",
+        "NETCASH_OPERATE": "15000",
+        "CONSTRUCT_LONG_ASSET": "5000",
     },
 ]
 
@@ -282,12 +305,34 @@ class TestAShareQuarterlyDerivation:
         # 这条测试锁的是「按需依赖」而非「顺序依赖」——若哪天改成
         # 顺序推进的写法，Q4 会一并消失，这里立刻变红。
         rows = [row for row in A_SHARE_INCOME_ROWS if row["REPORT_TYPE"] != "中报"]
-        _wire_a_share(monkeypatch, fetcher, rows, A_SHARE_CASHFLOW_ROWS)
+        _wire_a_share(monkeypatch, fetcher, rows, A_SHARE_CASHFLOW_QUARTER_ROWS)
         data = fetcher._get_a_share_data("600519.SH")
         quarters = {row["label"]: row for row in fetcher.get_quarterly_metrics(data)}
 
         assert set(quarters) == {"2024Q1", "2024Q4"}
         assert quarters["2024Q4"]["revenue"] == 300000.0
+
+    def test_quarterly_free_cash_flow_is_cumulative_difference(self, monkeypatch, fetcher):
+        _wire_a_share(monkeypatch, fetcher, A_SHARE_INCOME_ROWS, A_SHARE_CASHFLOW_QUARTER_ROWS)
+        data = fetcher._get_a_share_data("600519.SH")
+        quarters = {row["label"]: row for row in fetcher.get_quarterly_metrics(data)}
+
+        # 累计 FCF（Q1/H1/9M/FY = 10000/40000/60000/110000）逐段相减
+        assert quarters["2024Q1"]["free_cash_flow"] == 10000.0
+        assert quarters["2024Q2"]["free_cash_flow"] == 30000.0
+        assert quarters["2024Q3"]["free_cash_flow"] == 20000.0
+        assert quarters["2024Q4"]["free_cash_flow"] == 50000.0
+
+    def test_missing_cashflow_period_yields_none_fcf_not_zero(self, monkeypatch, fetcher):
+        # 只有年报累计，缺 Q1 → Q1/Q2/Q3 的 FCF 都是 None（推不出来），
+        # Q4 依赖 FY 与 9M，也推不出来；None 与 0 不能混。
+        rows = [A_SHARE_CASHFLOW_ROWS[0]]
+        _wire_a_share(monkeypatch, fetcher, A_SHARE_INCOME_ROWS, rows)
+        data = fetcher._get_a_share_data("600519.SH")
+        quarters = {row["label"]: row for row in fetcher.get_quarterly_metrics(data)}
+
+        assert quarters["2024Q1"]["free_cash_flow"] is None
+        assert quarters["2024Q4"]["free_cash_flow"] is None
 
 
 # ----------------------------------------------------------------------
@@ -419,6 +464,41 @@ class TestHKShare:
 
         assert data["cashflow"][2024]["经营活动产生的现金流量净额"] == 120000.0
 
+    def test_half_year_free_cash_flow_subtracts_interim_from_annual(self, monkeypatch, fetcher):
+        # 中报累计 OCF 50000 / capex 20000 → H1 FCF 30000；
+        # 年报累计 FCF 75000 − H1 30000 → H2 FCF 45000
+        rows = HK_CASHFLOW_ROWS + [
+            {"REPORT_DATE": "2024-06-30", "REPORT_TYPE": "中报",
+             "STD_ITEM_CODE": "003999", "AMOUNT": "50000"},
+            {"REPORT_DATE": "2024-06-30", "REPORT_TYPE": "中报",
+             "STD_ITEM_CODE": "005005", "AMOUNT": "-20000"},
+        ]
+        data = self._load(monkeypatch, fetcher, cashflow=rows)
+        quarters = {row["label"]: row for row in fetcher.get_quarterly_metrics(data)}
+
+        assert quarters["2024H1"]["free_cash_flow"] == 30000.0
+        assert quarters["2024H2"]["free_cash_flow"] == 45000.0
+
+    def test_half_year_fcf_without_interim_yields_h2_none(self, monkeypatch, fetcher):
+        # 没有中报现金流 → H1 推不出，H2 也随之缺失，而不是拿年报冒充
+        data = self._load(monkeypatch, fetcher, cashflow=HK_CASHFLOW_ROWS)
+        quarters = {row["label"]: row for row in fetcher.get_quarterly_metrics(data)}
+
+        assert quarters["2024H1"]["free_cash_flow"] is None
+        assert quarters["2024H2"]["free_cash_flow"] is None
+
+    def test_cashflow_request_filters_items_to_avoid_page_truncation(self, monkeypatch, fetcher):
+        seen = {}
+
+        def fake_request(report_name, stock_code, page_size=200, extra_filter=""):
+            seen[report_name] = extra_filter
+            return HK_CASHFLOW_ROWS
+
+        monkeypatch.setattr(fetcher, "_request", fake_request)
+        fetcher._get_hk_data("00700.HK")
+
+        assert 'STD_ITEM_CODE in ("003999","005005","005007")' in seen["RPT_HKSK_FN_CASHFLOW"]
+
 
 # ----------------------------------------------------------------------
 # 美股固定报文
@@ -528,6 +608,41 @@ class TestUSShare:
 
         assert data["cashflow"][2025]["经营活动产生的现金流量净额"] == 60000.0
         assert data["cashflow"][2025]["购建固定资产、无形资产和其他长期资产支付的现金"] == 18000.0
+
+    def test_cashflow_request_filters_report_type_and_items(self, monkeypatch, fetcher):
+        seen = []
+
+        def fake_request(report_name, stock_code, page_size=200, extra_filter=""):
+            if report_name == "RPT_USSK_FN_CASHFLOW":
+                seen.append(extra_filter)
+                return US_CASHFLOW_ROWS
+            return US_ROWS
+
+        monkeypatch.setattr(fetcher, "_request", fake_request)
+        fetcher._get_us_data("NVDA.O")
+
+        # 年报与单季报各发一次请求，且都带报告类型 + 科目过滤——
+        # 不过滤时 500 行上限会被单季报/累计季报挤爆，年报只剩两三年
+        assert len(seen) == 2
+        assert '(REPORT_TYPE="年报")' in seen[0]
+        assert '(REPORT_TYPE="单季报")' in seen[1]
+        for extra in seen:
+            assert 'STD_ITEM_CODE in ("003999","005002","005004")' in extra
+
+    def test_quarter_fcf_aligns_with_fiscal_labels_not_calendar_dates(self, monkeypatch, fetcher):
+        # 英伟达式财年：2025/Q4 止于 2026-01-25（日历年是 2026）。
+        # 单季报现金流按 REPORT_DATE 对齐到财季标签 2025Q4，绝不能记成 2026。
+        cashflow = US_CASHFLOW_ROWS + [
+            {"REPORT_DATE": "2026-01-25", "REPORT_TYPE": "单季报",
+             "STD_ITEM_CODE": "003999", "AMOUNT": "36000"},
+            {"REPORT_DATE": "2026-01-25", "REPORT_TYPE": "单季报",
+             "STD_ITEM_CODE": "005002", "AMOUNT": "-6000"},
+        ]
+        data = self._load(monkeypatch, fetcher, cashflow=cashflow)
+        quarters = {row["label"]: row for row in fetcher.get_quarterly_metrics(data)}
+
+        assert quarters["2025Q4"]["free_cash_flow"] == 30000.0
+        assert quarters["2025Q3"]["free_cash_flow"] is None
 
 
 # ----------------------------------------------------------------------

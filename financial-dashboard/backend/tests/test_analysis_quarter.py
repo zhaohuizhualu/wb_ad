@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from app.domain.analysis_quarter import core_quarter_rows, merge_quarter_rows
 from app.infra.analysis_source import extract_quarter_rows
+from app.services.company_data import _quarterly_rows
 
 BASE = "/api/analysis"
 
@@ -35,6 +36,27 @@ def test_core_quarter_rows_map_core_fields_to_labeled_points():
     assert by_key_label[("revenue_qoq", "2024Q2")] == -10.0
     assert by_key_label[("operating_cost", "2024Q1")] == 110.0
     assert all(r["period_label"] != "2024ANNUAL" for r in rows)
+
+
+def test_core_quarter_rows_carry_free_cash_flow():
+    records = [_core(2024, "q3", free_cash_flow=88.8)]
+    rows = core_quarter_rows(records)
+    assert {(r["metric_key"], r["value"]) for r in rows} == {("free_cash_flow", 88.8)}
+
+
+def test_quarterly_rows_persist_free_cash_flow():
+    """季度入库结构必须带上 FCF——曾被硬编码成 None，季度切换永远缺数据。"""
+    fetcher = SimpleNamespace(
+        get_quarterly_metrics=lambda data: [
+            {"label": "2024Q1", "revenue": 100.0, "gross_profit": 40.0,
+             "net_profit": 20.0, "gross_margin": 40.0, "net_margin": 20.0,
+             "free_cash_flow": 5.0},
+        ]
+    )
+    rows = _quarterly_rows(fetcher, {"income_quarter": {}})
+
+    assert rows[0]["report_type"] == "q1"
+    assert rows[0]["free_cash_flow"] == 5.0
 
 
 def test_extract_quarter_rows_skips_annual_and_keeps_quarter_labels():
